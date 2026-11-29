@@ -29,7 +29,6 @@ function montarRecorrido(section) {
         </span>
         <span class="comarca-accion">Explorar en 360° <span class="comarca-flecha" aria-hidden="true"></span></span>
       </button>
-      <small class="comarca-credito">Vía Láctea adaptada de <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
     </div>
     <div class="comarca-abierta" id="comarca-visor" hidden>
       <div class="comarca-barra">
