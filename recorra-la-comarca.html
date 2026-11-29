@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recorra la comarca · Sur Patagonian</title>
+<meta name="description" content="Recorré El Bolsón y la comarca en 360°. Explorá el paisaje y encontrá propiedades y desarrollos en su ubicación.">
+<link rel="canonical" href="https://surpatagonian.com/recorra-la-comarca">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Recorra la comarca · Sur Patagonian">
+<meta property="og:description" content="Explorá El Bolsón en 360° y encontrá propiedades y desarrollos en el paisaje.">
+<meta property="og:url" content="https://surpatagonian.com/recorra-la-comarca">
+<meta property="og:image" content="https://surpatagonian.com/assets/og-image.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.min.css">
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+ "@photo-sphere-viewer/core":"https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.module.js",
+ "@photo-sphere-viewer/markers-plugin":"https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.module.js",
+ "@photo-sphere-viewer/gyroscope-plugin":"https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/gyroscope-plugin@5.15.1/index.module.js"
+}}
+</script>
+<link rel="stylesheet" href="/assets/recorridos/comarca/estilo.css?v=62">
+<link rel="stylesheet" href="/assets/recorridos/comarca/movil.css?v=2">
+</head>
+<body data-marca="compacta">
+<div id="cartelPicker" class="cartel-picker" role="group" aria-labelledby="cartelPickerTitle" hidden>
+  <strong id="cartelPickerTitle">Cartel del loteo a distancia</strong>
+  <div class="cartel-options">
+    <button type="button" data-cartel="sutil" aria-pressed="true">Sutil</button>
+    <button type="button" data-cartel="equilibrado" aria-pressed="false">Equilibrado</button>
+    <button type="button" data-cartel="destacado" aria-pressed="false">Destacado</button>
+  </div>
+</div>
+<main class="stage" id="stage">
+  <div id="pano" aria-label="Fotografía 360 de la comarca"></div>
+  <div class="rush" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="home-link" href="/" aria-label="Ir al inicio de Sur Patagonian"><img class="logo" src="/logohorizontal.webp" alt=""></a>
+    <span class="sep" aria-hidden="true"></span>
+    <h1>Recorra la comarca</h1>
+  </header>
+
+  <!-- Brújula en cinta, como en el recorrido de Álamos -->
+  <div class="tape-win" id="tapeWin" aria-hidden="true"><div class="tape" id="tape"></div><i class="tape-mark"></i></div>
+
+  <div class="top-right">
+    <span class="place-tag">El Bolsón<br>Patagonia Argentina</span>
+    <button class="blue-btn" id="blueBtn" aria-pressed="false">Hora azul</button>
+  </div>
+
+  <div class="view-tools" role="group" aria-label="Controles de la vista">
+    <button class="icon-btn" id="cleanBtn" type="button" aria-pressed="false" aria-label="Pantalla limpia" title="Ocultar la interfaz">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="phone-outline" x="5" y="2.5" width="14" height="19" rx="2.5"/><path class="expand-outline" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="collapse-outline" d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+    </button>
+  </div>
+
+  <!-- Filtros: sólo con la lente Propiedades -->
+  <section class="filters glass" id="filters" hidden aria-label="Filtros de propiedades">
+    <button class="filters-head" id="filtersHead" aria-expanded="true" aria-controls="filtersBody">
+      <span>Propiedades</span><b id="count"></b>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="filters-body" id="filtersBody">
+      <div id="catalogoAviso" hidden><p id="catalogoMensaje" role="status"></p><button type="button" class="clear" id="reintentarCatalogo">Reintentar</button></div>
+      <div class="fgroup">
+        <span class="flabel">Operación</span>
+        <div class="seg" id="ops" role="group" aria-label="Operación">
+          <button data-op="" aria-pressed="true">Todas</button>
+          <button data-op="venta" aria-pressed="false">Venta</button>
+          <button data-op="alquiler" aria-pressed="false">Alquiler</button>
+          <button data-op="temporario" aria-pressed="false">Temporario</button>
+        </div>
+      </div>
+      <div class="fgroup">
+        <span class="flabel">Tipo de propiedad</span>
+        <div class="tlist" id="types" role="group" aria-label="Tipo de propiedad"></div>
+      </div>
+      <details class="more">
+        <summary>Más filtros</summary>
+        <label class="field">Localidad<select id="fCity"></select></label>
+        <label class="field">Dormitorios mínimos<select id="fBeds"><option value="0">Cualquiera</option><option value="1">1 o más</option><option value="2">2 o más</option><option value="3">3 o más</option></select></label>
+        <label class="trow"><input type="checkbox" id="fFin"><span class="box" aria-hidden="true"></span><span class="tn">Con financiación</span></label>
+      </details>
+      <button class="clear" id="clear">Limpiar filtros</button>
+    </div>
+  </section>
+
+  <section class="here" id="here" aria-live="polite">
+    <span class="kicker" id="hereKind"></span>
+    <h2 id="hereName"></h2>
+    <h2 class="location-name" id="locationName"></h2>
+  </section>
+
+  <p class="hint" id="hint">Arrastrá para mirar · Tocá una flecha para avanzar</p>
+
+  <div class="travel-control">
+    <button class="travel-button" id="travelBtn" type="button" aria-disabled="true" aria-label="Girá hacia una flecha para avanzar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 8-8 8 8"/></svg>
+    </button>
+    <span class="travel-name" id="travelName" aria-hidden="true"></span>
+  </div>
+
+  <nav class="dock" aria-label="Recorrido">
+    <div class="lenses" role="group" aria-label="Qué mostrar sobre el paisaje">
+      <button class="lens" data-lens="propiedades" aria-pressed="false">Propiedades</button>
+      <button class="lens" data-lens="paisaje" aria-pressed="true">Paisaje</button>
+    </div>
+    <button class="dest-btn" id="destBtn" aria-label="Destinos" aria-expanded="false" aria-controls="dest">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/><circle cx="12" cy="12" r="1.6"/></svg>
+      <span class="t">Destinos</span>
+    </button>
+    <button class="icon-btn" id="gyroBtn" hidden aria-pressed="false" aria-label="Mirar moviendo el teléfono">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9c-1.3 2-1.3 4 0 6M21 9c1.3 2 1.3 4 0 6"/></svg>
+    </button>
+  </nav>
+
+  <aside class="sheet" id="dest" hidden aria-label="Destinos">
+    <header><h3>Destinos</h3><button class="x" id="destClose" aria-label="Cerrar destinos">×</button></header>
+    <div class="groups" id="destList"></div>
+    <details class="credits"><summary>Créditos de las imágenes</summary>
+      <p>Vía Láctea de <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a>, bajo <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Fotografía adaptada para Hora azul.</p>
+      <p>Referencias del paisaje y trazados © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap y sus colaboradores</a>.</p>
+      <p><a href="https://doi.org/10.5270/ESA-c5d3d65">Relieve Copernicus GLO-90</a>. <span id="creditoRelieve"></span></p>
+    </details>
+  </aside>
+
+  <article class="pop" id="pop" hidden aria-live="polite"></article>
+</main>
+<script type="module" src="/assets/recorridos/comarca/app.js?v=68"></script>
+</body>
+</html>
