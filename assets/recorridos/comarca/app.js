@@ -6,7 +6,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=seleccion-20261129')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=el-hoyo-20261130')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
