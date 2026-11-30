@@ -3,7 +3,7 @@ const portadaURL = nombre => new URL(nombre, import.meta.url).href;
 const rutaVisor = new URL(import.meta.url).pathname.startsWith('/maqueta/')
   ? '/visor/recorra-la-comarca' : '/recorra-la-comarca';
 const vistaInicial = '?e=v19&y=153.8&p=7.8&z=0&l=p&h=1&paisaje=0';
-const pantallaDeTelefono = matchMedia('(max-width: 720px), (pointer: coarse) and (max-height: 520px)');
+const pantallaDeTelefono = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
 const root = document.getElementById('recorrido-inicio');
 if (root) montarRecorrido(root);
 
@@ -12,11 +12,11 @@ function montarRecorrido(section) {
   section.classList.add('comarca-integrada');
   section.setAttribute('aria-labelledby', 'comarca-titulo');
   section.innerHTML = `
+    <div class="comarca-encabezado">
+      <div class="eyebrow">Nuestra sección 360°</div>
+      <h2 id="comarca-titulo" class="section-title">Recorra la <em>ciudad</em></h2>
+    </div>
     <div class="comarca-portada">
-      <div class="comarca-encabezado">
-        <div class="eyebrow">Nuestra sección 360°</div>
-        <h2 id="comarca-titulo" class="section-title">Recorra la <em>ciudad</em></h2>
-      </div>
       <button type="button" class="comarca-entrar" aria-expanded="false" aria-controls="comarca-visor" aria-labelledby="comarca-pregunta comarca-invitacion">
         <picture>
           <source media="(max-width: 720px)" width="1000" height="900" srcset="${portadaURL('comarca-portada-360-movil.jpg')}">
@@ -66,7 +66,7 @@ function montarRecorrido(section) {
   let frame;
   let origen;
   let fondoInerte = [];
-  let limpiarEntrada, scrollDePortada;
+  let scrollDePortada;
   let finEspera;
   let avisoEspera;
   let observador;
@@ -90,6 +90,11 @@ function montarRecorrido(section) {
 
   function ampliarEnVentana() {
     origen = { x: window.scrollX, y: window.scrollY };
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (pantallaDeTelefono.matches && viewport && !viewport.content.includes('viewport-fit=')) {
+      origen.viewport = viewport.content;
+      viewport.content += ', viewport-fit=cover';
+    }
     const pagina = document.documentElement;
     pagina.style.setProperty('--comarca-pagina-x', `-${origen.x}px`);
     pagina.style.setProperty('--comarca-pagina-y', `-${origen.y}px`);
@@ -120,6 +125,7 @@ function montarRecorrido(section) {
     pagina.classList.remove('comarca-explorando');
     pagina.style.removeProperty('--comarca-pagina-x');
     pagina.style.removeProperty('--comarca-pagina-y');
+    if (volverA.viewport !== undefined) document.querySelector('meta[name="viewport"]').content = volverA.viewport;
     origen = undefined;
     return volverA;
   }
@@ -138,8 +144,6 @@ function montarRecorrido(section) {
 
   function close() {
     if (!frame) return;
-    limpiarEntrada?.();
-    limpiarEntrada = undefined;
     cancelarEspera();
     frame.remove();
     frame = null;
@@ -148,7 +152,7 @@ function montarRecorrido(section) {
     container.classList.remove('comarca-cargada');
     container.hidden = true;
     delete container.dataset.apertura;
-    openButton.hidden = false;
+    openButton.inert = false;
     openButton.setAttribute('aria-expanded', 'false');
     section.setAttribute('aria-labelledby', 'comarca-titulo');
     section.removeAttribute('aria-label');
@@ -157,17 +161,15 @@ function montarRecorrido(section) {
   }
   openButton.addEventListener('click', event => {
     if (frame) return;
-    const telefono = pantallaDeTelefono.matches;
-    const abrirAmpliado = telefono && enPropiedades;
+    const abrirAmpliado = pantallaDeTelefono.matches;
     const modo = abrirAmpliado ? 'ventana' : 'pagina';
     const entradaPorTeclado = event.detail === 0;
     const inicioEntrada = performance.now();
-    const caja = openButton.getBoundingClientRect();
     container.dataset.apertura = modo;
     scrollDePortada = { x: scrollX, y: scrollY };
     container.hidden = false;
     if (abrirAmpliado) ampliarEnVentana();
-    else openButton.hidden = true;
+    openButton.inert = true;
     frame = document.createElement('iframe');
     frame.title = 'Buscador de propiedades en 360° de la Comarca Andina';
     frame.allow = "fullscreen 'self'; gyroscope 'self'; accelerometer 'self'";
@@ -236,12 +238,11 @@ function montarRecorrido(section) {
       });
     });
     escena.prepend(frame);
-    limpiarEntrada = animarEntrada({ boton: openButton, caja, container, escena, modo });
     // Cargar bajo la foto de portada y revelar al primer panorama renderizado.
     const cargarVisor = () => {
       if (frame !== marcoAlAbrir) return;
       const vista = new URLSearchParams(vistaInicial);
-      if (telefono && frame.clientHeight > frame.clientWidth) {
+      if (abrirAmpliado && frame.clientHeight > frame.clientWidth) {
         // Desde v19 Álamos está a 195,8°. En retrato conservar el punto
         // dentro del campo de 90° vertical, con espacio para el rombo.
         const medioCampo = Math.atan2(frame.clientWidth / 2 - 28, frame.clientHeight / 2);
@@ -255,14 +256,11 @@ function montarRecorrido(section) {
     openButton.setAttribute('aria-expanded', 'true');
     section.removeAttribute('aria-labelledby');
     section.setAttribute('aria-label', 'Recorrido por la Comarca Andina');
-    if (!telefono || entradaPorTeclado) closeButton.focus({ preventScroll: true });
-    if (!abrirAmpliado) container.scrollIntoView({
-      block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-    });
+    if (!abrirAmpliado || entradaPorTeclado) closeButton.focus({ preventScroll: true });
   });
   closeButton.addEventListener('click', close);
-  container.addEventListener('keydown', event => {
-    if (event.key === 'Escape') close();
+  document.addEventListener('keydown', event => {
+    if (frame && event.key === 'Escape' && (origen || container.contains(event.target))) close();
   });
 }
 
@@ -271,6 +269,9 @@ function montarRecorrido(section) {
 // evita activar la portada que aparece debajo.
 function conectarToqueDeFondo(frame, close) {
   const doc = frame.contentDocument;
+  doc.documentElement.style.overscrollBehavior = 'none';
+  doc.body.style.overscrollBehavior = 'none';
+  doc.getElementById('pano').style.touchAction = 'none';
   const sobreFondo = target => target.closest?.('#pano') &&
     !target.closest('.psv-marker, button, a, [role="button"]') &&
     !doc.querySelector('.stage:not(.clean) :is(.pop:not([hidden]), .sheet:not([hidden]), #filters:not([hidden]) #filtersBody:not([hidden]))');
@@ -348,43 +349,4 @@ function conectarGestos(frame) {
       scroll((event.key === 'PageDown' ? 1 : -1) * window.innerHeight * .85);
     }
   });
-}
-
-function animarEntrada({ boton, caja, container, escena, modo }) {
-  const foto = boton.querySelector('picture img');
-  const origen = document.createElement('div');
-  origen.className = 'comarca-foto-entrada';
-  origen.setAttribute('aria-hidden', 'true');
-  origen.inert = true;
-  origen.style.backgroundImage = 'url("' + foto.currentSrc + '")';
-  origen.style.backgroundPosition = getComputedStyle(foto).objectPosition;
-  const rotulo = boton.querySelector('.comarca-marco').cloneNode(true);
-  rotulo.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-  // Las variables del marco pertenecen al botón original, incluso en móvil.
-  const estilo = getComputedStyle(boton);
-  origen.style.setProperty('--marco-margen', estilo.getPropertyValue('--marco-margen'));
-  origen.append(rotulo);
-  escena.prepend(origen);
-  const animaciones = [];
-  const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const suave = { duration: 1650, easing: 'cubic-bezier(.42,0,.20,1)' };
-  const final = escena.getBoundingClientRect();
-  if (!reducir && modo === 'ventana') {
-    const superior = Math.max(0, caja.top), izq = Math.max(0, caja.left);
-    const der = Math.max(0, innerWidth - caja.right), inferior = Math.max(0, innerHeight - caja.bottom);
-    animaciones.push(container.animate([
-      { clipPath: `inset(${superior}px ${der}px ${inferior}px ${izq}px)` },
-      { clipPath: 'inset(0px)' }
-    ], suave));
-    animaciones.push(origen.animate([
-      { top: caja.top - final.top + 'px', left: caja.left - final.left + 'px', width: caja.width + 'px', height: caja.height + 'px' },
-      { top: '0px', left: '0px', width: final.width + 'px', height: final.height + 'px' }
-    ], suave));
-  } else if (!reducir) {
-    animaciones.push(escena.animate([{ height: caja.height+'px' }, { height: final.height+'px' }], suave));
-  }
-  return () => {
-    animaciones.forEach(animacion => animacion.cancel());
-    origen.remove();
-  };
 }

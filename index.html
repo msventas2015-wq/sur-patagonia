@@ -141,6 +141,16 @@
   <script>
     // La intro nunca puede bloquear el home por un recurso externo.
     (() => {
+      // Las barras del navegador cambian el alto visible al deslizar. Mantener
+      // la altura de entrada hasta que cambie el ancho (por ejemplo, al girar).
+      let anchoPortada
+      function medirPortada() {
+        if (innerWidth === anchoPortada) return
+        anchoPortada = innerWidth
+        document.documentElement.style.setProperty('--inicio-alto-portada', innerHeight + 'px')
+      }
+      medirPortada()
+      window.addEventListener('resize', medirPortada, { passive: true })
       const INTRO_MAX_MS = 3200
       const INTRO_FADE_MS = 250
       let dismissed = false
@@ -379,7 +389,8 @@
       .nav-logo img { height: 35px; }
       #nav.scrolled { padding: 1rem 1.5rem; }
       .nav-links { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; background: rgba(8,8,8,0.97); flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 12vh; padding-top: 12dvh; gap: 1.5rem; z-index: 999; text-align: center; }
-      #hero { height: 100dvh; }
+      #hero { height: var(--inicio-alto-portada, 100svh); }
+      html { overscroll-behavior-y: none; }
       .nav-links.open { display: flex; }
       .nav-link { font-size: 1.1rem; letter-spacing: 0.18em; color: var(--text) !important; display: flex; align-items: center; justify-content: center; }
       .nav-sep { display: none; }
@@ -387,6 +398,11 @@
       .nav-burger { display: flex; z-index: 1000; }
       .nav-close { display: block; position: absolute; top: 1.2rem; right: 1.5rem; background: none; border: none; color: var(--text); font-size: 1.4rem; cursor: pointer; padding: 0.5rem; line-height: 1; z-index: 1000; }
       .nav-mob-header-logo { display: block; width: 108px; height: auto; margin-bottom: 0.5rem; opacity: 0.82; }
+    }
+    @media (orientation: landscape) and (pointer: coarse) and (max-height: 520px) {
+      #hero { height: var(--inicio-alto-portada, 100svh); min-height: 0; }
+      #hero-video { display: none; }
+      html { overscroll-behavior-y: none; }
     }
     .reveal { opacity: 0; transform: translateY(40px); }
     .reveal-left { opacity: 0; transform: translateX(-40px); }
@@ -694,8 +710,8 @@ fbq('init','1796815921513415');
 fbq('track','PageView');
 </script>
   <link rel="stylesheet" href="/css/proyectos-ficha.css">
-<link rel="stylesheet" href="/assets/recorridos/comarca/seccion-comarca.css?v=2">
-<script type="module" src="/assets/recorridos/comarca/seccion-comarca.mjs?v=2"></script>
+<link rel="stylesheet" href="/assets/recorridos/comarca/seccion-comarca.css?v=4">
+<script type="module" src="/assets/recorridos/comarca/seccion-comarca.mjs?v=4"></script>
 </head>
 <body>
 <div id="cursor"></div>
@@ -1862,7 +1878,9 @@ function initScroll() {
   gsap.utils.toArray('.section-title').forEach(el => {
     gsap.fromTo(el, { clipPath:'inset(0 0 100% 0)' }, { clipPath:'inset(0 0 0% 0)', duration:1, ease:'power3.out', scrollTrigger:{ trigger:el, start:'top 90%', once:true } })
   })
-  gsap.to('#hero-video-wrap', { yPercent:20, ease:'none', scrollTrigger:{ trigger:'#hero', start:'top top', end:'bottom top', scrub:true } })
+  gsap.matchMedia().add('(min-width: 769px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', () => {
+    gsap.to('#hero-video-wrap', { yPercent:20, ease:'none', scrollTrigger:{ trigger:'#hero', start:'top top', end:'bottom top', scrub:true } })
+  })
   gsap.to('#stats-bg', { yPercent:15, ease:'none', scrollTrigger:{ trigger:'#stats', start:'top bottom', end:'bottom top', scrub:true } })
   ScrollTrigger.create({ trigger:'#stats', start:'top 85%', once:true, onEnter: () => {
     gsap.to('#stats-line', { width:'100%', duration:1.2, ease:'power2.inOut' })
@@ -2546,7 +2564,7 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter') handleInput(inpu
   const video = document.getElementById('hero-video')
   if (!video) return
 
-  const desktop = window.matchMedia('(min-width: 769px)')
+  const desktop = window.matchMedia('(min-width: 769px) and (min-height: 521px), (min-width: 769px) and (pointer: fine)')
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   function removeSource() {
