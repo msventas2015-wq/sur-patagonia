@@ -1,11 +1,11 @@
-export function instalarControlesMoviles({ viewer, markers, stations, moveTo }) {
+export function instalarControlesMoviles({ viewer, markers, stations, moveTo, gyroscope = viewer.getPlugin('gyroscope') }) {
   const mobile = matchMedia('(max-width: 720px)');
   const hint = document.getElementById('hint');
   const stage = document.getElementById('stage');
   const cleanButton = document.getElementById('cleanBtn');
   let requestedFullscreen = false;
   function setClean(active) {
-    stage.classList.toggle('clean-from-panel', active && !!stage.querySelector('.sheet:not([hidden]), .filters:not([hidden]), .pop:not([hidden])'));
+    stage.classList.toggle('clean-from-panel', active && !!stage.querySelector('.sheet:not([hidden]), .pop:not([hidden])'));
     stage.classList.toggle('clean', active);
     cleanButton.setAttribute('aria-pressed', String(active));
     const action = active ? 'Volver al recorrido' : mobile.matches ? 'Pantalla limpia' : 'Ver en pantalla completa';
@@ -142,22 +142,77 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo }) 
   const tools = stage.querySelector('.view-tools');
   const desktopBlue = blue.parentElement;
   const desktopGyro = gyro.parentElement;
+  const touchPointer = matchMedia('(pointer: coarse)');
+  const gyroLabel = gyro.getAttribute('aria-label');
+  let hasSensor = false;
+  function updateGyro() {
+    const available = hasSensor && touchPointer.matches;
+    gyro.hidden = !mobile.matches && !available;
+    gyro.disabled = !available;
+    gyro.title = available ? gyroLabel : 'Giroscopio no disponible en este dispositivo';
+    gyro.setAttribute('aria-label', gyro.title);
+  }
+  gyroscope.isSupported().then(supported => {
+    hasSensor = supported;
+    updateGyro();
+  }).catch(() => {});
+  touchPointer.addEventListener('change', updateGyro);
+  gyro.onclick = async () => {
+    try {
+      await gyroscope.toggle();
+    } catch {
+      // El visitante puede denegar el acceso al sensor del teléfono.
+    }
+    gyro.setAttribute('aria-pressed', String(gyroscope.isEnabled()));
+  };
+
+  const filters = document.getElementById('filters');
+  const filtersHead = document.getElementById('filtersHead');
+  const filtersBody = document.getElementById('filtersBody');
+  const filterTitle = filtersHead.querySelector('span');
+  const count = document.getElementById('count');
+  const desktopTitle = filterTitle.textContent;
+  let desktopExpanded = true;
+  function updateFilterTitle() {
+    filterTitle.textContent = mobile.matches
+      ? (filtersBody.hidden ? 'Abrir filtro' : 'Cerrar filtro')
+      : desktopTitle;
+  }
+  function expandFilter(open) {
+    filtersHead.setAttribute('aria-expanded', String(open));
+    filtersBody.hidden = !open;
+  }
+  new MutationObserver(updateFilterTitle).observe(filtersBody, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => {
+    if (mobile.matches && filters.hidden) expandFilter(false);
+  }).observe(filters, { attributes: true, attributeFilter: ['hidden'] });
   function layout() {
     if (mobile.matches) {
       tools.prepend(gyro, blue);
       tools.append(cleanButton);
+      filtersBody.prepend(count);
+      expandFilter(false);
       hint.textContent = 'Girá hasta alinear una flecha y tocá abajo para avanzar.';
     } else {
       desktopBlue.append(blue);
       desktopGyro.append(gyro);
+      if (count.parentElement === filtersBody) {
+        filtersHead.insertBefore(count, filtersHead.querySelector('svg'));
+        expandFilter(desktopExpanded);
+      }
       document.getElementById('destBtn').after(cleanButton);
       hint.textContent = 'Girá hacia un destino y hacé clic en la flecha de abajo para avanzar.';
     }
+    updateFilterTitle();
+    updateGyro();
     setClean(stage.classList.contains('clean'));
     matchDirection();
   }
   layout();
-  mobile.addEventListener('change', layout);
+  mobile.addEventListener('change', () => {
+    if (mobile.matches) desktopExpanded = !filtersBody.hidden;
+    layout();
+  });
   viewer.addEventListener('ready', () => {
     setTimeout(() => hint.classList.add('gone'), 3000);
   }, { once: true });

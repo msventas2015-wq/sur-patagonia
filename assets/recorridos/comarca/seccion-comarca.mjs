@@ -17,17 +17,20 @@ function montarRecorrido(section) {
         <div class="eyebrow">Nuestra sección 360°</div>
         <h2 id="comarca-titulo" class="section-title">Recorra la <em>ciudad</em></h2>
       </div>
-      <button type="button" class="comarca-entrar" aria-expanded="false" aria-controls="comarca-visor" aria-label="Explorar en 360°" aria-describedby="comarca-vista">
+      <button type="button" class="comarca-entrar" aria-expanded="false" aria-controls="comarca-visor" aria-labelledby="comarca-pregunta comarca-invitacion">
         <picture>
           <source media="(max-width: 720px)" width="1000" height="900" srcset="${portadaURL('comarca-portada-360-movil.jpg')}">
           <img src="${portadaURL('comarca-portada-360.jpg')}" width="1920" height="933"
             alt="Vista desde Terrazas del Piltriquitrón en Hora azul. La Vía Láctea sobre el valle de El Bolsón." loading="lazy" decoding="async">
         </picture>
-        <span class="comarca-alamos" id="comarca-vista">
-          <span class="comarca-rotulo"><img src="/assets/logos/picos-blanco.png" alt="" width="36" height="22">
-          <span><small>Desarrollo</small><strong>Álamos Productivo</strong></span></span>
+        <span class="comarca-accion comarca-marco">
+          <img class="marco-picos" src="/assets/logos/picos-blanco.png" width="309" height="169" alt="">
+          <span class="marco-pregunta" id="comarca-pregunta">¿Ya conocías la Comarca <strong>desde el aire?</strong></span>
+          <span class="marco-llamada">
+            <span id="comarca-invitacion">Hacé clic y explorala</span>
+            <span class="comarca-flecha" aria-hidden="true"></span>
+          </span>
         </span>
-        <span class="comarca-accion">Explorar en 360° <span class="comarca-flecha" aria-hidden="true"></span></span>
       </button>
     </div>
     <div class="comarca-abierta" id="comarca-visor" hidden>
@@ -43,6 +46,10 @@ function montarRecorrido(section) {
       <div class="comarca-escena">
         <img class="comarca-marca" src="/logovertical.webp" width="1600" height="596"
           loading="eager" decoding="async" alt="" aria-hidden="true">
+        <div class="comarca-demora" hidden>
+          <span role="status">La panorámica está tardando en cargar.</span>
+          <button type="button">Reintentar</button>
+        </div>
       </div>
     </div>`;
   const portada = section.querySelector('.comarca-portada');
@@ -55,6 +62,26 @@ function montarRecorrido(section) {
   marca.decode().then(mostrarMarca, () => {});
   let frame;
   let origen;
+  let finEspera;
+  let avisoEspera;
+  let observador;
+  const demora = escena.querySelector('.comarca-demora');
+  const cancelarEspera = () => {
+    clearTimeout(finEspera);
+    clearTimeout(avisoEspera);
+    observador?.disconnect();
+    demora.hidden = true;
+  };
+  demora.querySelector('button').addEventListener('click', () => {
+    if (!frame) return;
+    cancelarEspera();
+    closeButton.focus({ preventScroll: true });
+    avisarSiDemora();
+    frame.src = frame.src;
+  });
+  function avisarSiDemora() {
+    avisoEspera = setTimeout(() => { demora.hidden = false; }, 12000);
+  }
 
   function ampliarEnTelefono() {
     origen = { x: window.scrollX, y: window.scrollY };
@@ -73,6 +100,7 @@ function montarRecorrido(section) {
 
   function close() {
     if (!frame) return;
+    cancelarEspera();
     frame.remove();
     frame = null;
     const volverA = origen;
@@ -103,16 +131,39 @@ function montarRecorrido(section) {
     if (frame) return;
     const telefono = pantallaDeTelefono.matches;
     const entradaPorTeclado = event.detail === 0;
+    const inicioEntrada = performance.now();
     container.hidden = false;
     if (telefono) ampliarEnTelefono();
     else portada.hidden = true;
     frame = document.createElement('iframe');
     frame.title = 'Buscador de propiedades en 360° de la Comarca Andina';
     frame.allow = "fullscreen 'self'; gyroscope 'self'; accelerometer 'self'";
+    const marcoAlAbrir = frame;
     frame.addEventListener('load', () => {
-      const doc = frame?.contentDocument;
+      if (frame !== marcoAlAbrir) return;
+      const doc = frame.contentDocument;
       if (!doc?.getElementById('pano')) return;
-      frame.classList.add('comarca-lista');
+      const nombre = doc.getElementById('hereName');
+      const mostrarCuandoListe = () => {
+        if (!nombre?.textContent.trim()) return;
+        cancelarEspera();
+        const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2150;
+        finEspera = setTimeout(() => {
+          if (frame !== marcoAlAbrir) return;
+          frame.classList.add('comarca-lista');
+          if (telefono && doc.querySelector('.home-link')) {
+            if (entradaPorTeclado && document.activeElement === closeButton) {
+              doc.querySelector('.home-link').focus({ preventScroll: true });
+            }
+            container.classList.add('comarca-cargada');
+          }
+        }, Math.max(0, pausa - (performance.now() - inicioEntrada)));
+      };
+      if (nombre) {
+        observador = new MutationObserver(mostrarCuandoListe);
+        observador.observe(nombre, { childList: true, subtree: true, characterData: true });
+        mostrarCuandoListe();
+      }
       if (telefono) {
         const salir = doc.querySelector('.top .home-link');
         if (salir) {
@@ -123,8 +174,6 @@ function montarRecorrido(section) {
             event.preventDefault();
             close();
           });
-          if (entradaPorTeclado && document.activeElement === closeButton) salir.focus({ preventScroll: true });
-          container.classList.add('comarca-cargada');
         }
         conectarToqueDeFondo(frame, close);
       } else {
@@ -138,9 +187,7 @@ function montarRecorrido(section) {
       });
     });
     escena.prepend(frame);
-    // Darle a la panorámica de portada y a la marca el primer pintado.
-    // El visor arranca al terminar la expansión, incluso si el logo falla.
-    const marcoAlAbrir = frame;
+    // Cargar bajo la foto de portada y revelar al primer panorama renderizado.
     const cargarVisor = () => {
       if (frame !== marcoAlAbrir) return;
       const vista = new URLSearchParams(vistaInicial);
@@ -153,9 +200,8 @@ function montarRecorrido(section) {
       }
       marcoAlAbrir.src = rutaVisor + '?' + vista;
     };
-    const apertura = escena.getAnimations().find(animacion => animacion.animationName === 'comarca-abrir');
-    if (apertura) apertura.finished.then(cargarVisor, cargarVisor);
-    else requestAnimationFrame(() => requestAnimationFrame(cargarVisor));
+    avisarSiDemora();
+    requestAnimationFrame(() => requestAnimationFrame(cargarVisor));
     openButton.setAttribute('aria-expanded', 'true');
     section.removeAttribute('aria-labelledby');
     section.setAttribute('aria-label', 'Recorrido por la Comarca Andina');
