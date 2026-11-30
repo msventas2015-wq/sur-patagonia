@@ -1,4 +1,4 @@
-import { instalarControlesMoviles } from './movil.mjs?v=5';
+import { instalarControlesMoviles } from './movil.mjs?v=6';
 import { instalarSatelites } from './satelites.mjs?v=2';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';

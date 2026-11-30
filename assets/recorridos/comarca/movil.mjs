@@ -1,5 +1,5 @@
 export function instalarControlesMoviles({ viewer, markers, stations, moveTo, current, gyroscope = viewer.getPlugin('gyroscope') }) {
-  const mobile = matchMedia('(max-width: 720px)');
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
   const hint = document.getElementById('hint');
   const stage = document.getElementById('stage');
   const cleanButton = document.getElementById('cleanBtn');
