@@ -1,8 +1,9 @@
-export function instalarControlesMoviles({ viewer, markers, stations, moveTo, current, gyroscope = viewer.getPlugin('gyroscope') }) {
+export function instalarControlesMoviles({ viewer, markers, stations, moveTo, current, estacionAnterior, gyroscope = viewer.getPlugin('gyroscope') }) {
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
   const hint = document.getElementById('hint');
   const stage = document.getElementById('stage');
   const cleanButton = document.getElementById('cleanBtn');
+  const officeButton = document.getElementById('officeBtn');
   const fullscreenButton = document.getElementById('fullscreenBtn');
   const fullscreenNotice = document.getElementById('fullscreenAviso');
   const enVentana = window.frameElement?.dataset.apertura === 'ventana';
@@ -116,7 +117,7 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
   let settleTimer;
   let pressedId = null;
   let travelling = false;
-  const encastre = instalarEncastre({ travel, stations, current, moveTo, stage });
+  const encastre = instalarEncastre({ travel, stations, current, estacionAnterior, moveTo, stage });
   function selectArrow(marker) {
     if (selected === marker) return;
     selected?.domElement?.classList.remove('travel-target');
@@ -250,7 +251,7 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
     if (mobile.matches) {
       if (stage.hasAttribute('data-vista-ampliada')) ampliarPestana(false);
       tools.prepend(gyro, blue);
-      tools.append(cleanButton);
+      tools.append(cleanButton, officeButton);
       filtersBody.prepend(count);
       expandFilter(false);
     } else {
@@ -260,7 +261,7 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
         filtersHead.insertBefore(count, filtersHead.querySelector('svg'));
         expandFilter(desktopExpanded);
       }
-      document.getElementById('destBtn').after(cleanButton);
+      document.getElementById('destBtn').after(officeButton, cleanButton);
     }
     hint.textContent = 'Girá hasta que encaje la flecha. Tocala para avanzar.';
     updateFilterTitle();
@@ -279,7 +280,7 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
   }, { once: true });
 }
 
-function instalarEncastre({ travel, stations, current, moveTo, stage }) {
+function instalarEncastre({ travel, stations, current, estacionAnterior, moveTo, stage }) {
   document.body.classList.add('con-encastre');
 
   const control = travel.parentElement;
@@ -304,12 +305,13 @@ function instalarEncastre({ travel, stations, current, moveTo, stage }) {
     boton.className = 'encastre-lateral';
     boton.innerHTML = `<svg viewBox="0 0 20 24" aria-hidden="true"><path d="${paso < 0 ? 'm13 5-7 7 7 7' : 'm7 5 7 7-7 7'}"/></svg>`;
     boton.addEventListener('click', async () => {
-      if (viajando || stage.classList.contains('moving')) return;
+      const destino = destinoLateral(paso);
+      if (!destino || viajando || stage.classList.contains('moving')) return;
       viajando = true;
       aviso.textContent = '';
       actualizarLaterales();
       try {
-        await moveTo(vecina(paso));
+        await moveTo(destino, null, paso < 0);
       } catch {
         aviso.textContent = 'No se pudo abrir la vista. Volvé a intentarlo.';
       } finally {
@@ -323,9 +325,10 @@ function instalarEncastre({ travel, stations, current, moveTo, stage }) {
   }
   let viajando = false;
   const laterales = [lateral(-1), lateral(1)];
-  function vecina(paso) {
+  function destinoLateral(paso) {
+    if (paso < 0) return estacionAnterior();
     const indice = stations.findIndex(s => s.id === current().id);
-    return stations[(indice + paso + stations.length) % stations.length];
+    return stations[(indice + 1) % stations.length];
   }
   let ultimaVista, ultimoBloqueo;
   function actualizarLaterales() {
@@ -335,9 +338,11 @@ function instalarEncastre({ travel, stations, current, moveTo, stage }) {
     ultimaVista = id;
     ultimoBloqueo = bloqueo;
     for (const { boton, nombre, paso } of laterales) {
-      boton.title = nombre + ' · ' + vecina(paso).name;
+      const destino = destinoLateral(paso);
+      boton.title = destino ? nombre + ' · ' + destino.name : nombre;
       boton.setAttribute('aria-label', boton.title);
-      boton.setAttribute('aria-disabled', String(bloqueo));
+      boton.disabled = !destino;
+      boton.setAttribute('aria-disabled', String(!destino || bloqueo));
     }
   }
   actualizarLaterales();
