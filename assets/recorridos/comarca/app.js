@@ -1,4 +1,4 @@
-import { instalarControlesMoviles } from './movil.mjs?v=2';
+import { instalarControlesMoviles } from './movil.mjs?v=3';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
@@ -6,7 +6,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=localidades-1')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=seleccion-20261129')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
@@ -104,8 +104,13 @@ function aim(ll, ele) {
 /* ================= Estado ================= */
 const brandFace = () => `<span class="brand-face"><img src="${PICOS}" alt="" aria-hidden="true"></span>`;
 const requestedStation = q.get('e');
-const stationId = ['v21', 'v22'].includes(requestedStation) ? 'v20' : requestedStation;
-let current = byId[stationId] || byId.v18;
+// Enlaces compartidos antes de la selección. La Usina abre en San José, la toma conservada más cercana.
+const retiredStations = new Map([
+  ['v5', 'v9'], ['v6', 'v7'], ['v8', 'v7'], ['v10', 'v11'],
+  ['v16', 'v17'], ['v21', 'v20'], ['v22', 'v20'],
+]);
+const stationId = retiredStations.get(requestedStation) ?? requestedStation;
+let current = Object.hasOwn(byId, stationId) ? byId[stationId] : byId.v18;
 const lens = { paisaje: q.get('paisaje') !== '0', propiedades: q.get('l') === 'p' };
 const filter = { op: '', types: new Set(), city: '', beds: 0, fin: false };
 let busy = false;
@@ -131,6 +136,19 @@ const viewer = new Viewer({
 });
 const markers = viewer.getPlugin(MarkersPlugin);
 const gyro = viewer.getPlugin(GyroscopePlugin);
+
+// moveSpeed también regula el ratón y el teclado. El ajuste dura sólo un arrastre con un dedo.
+const giroBase = viewer.config.moveSpeed;
+const giroConUnDedo = giroBase * 1.13;
+function ajustarGiroPorEntrada(evento) {
+  const arrastreTactil = evento.type === 'touchstart' && evento.touches.length === 1
+    && viewer.container.contains(evento.target) && !gyro.isEnabled();
+  const velocidad = arrastreTactil ? giroConUnDedo : giroBase;
+  if (viewer.config.moveSpeed !== velocidad) viewer.setOption('moveSpeed', velocidad);
+}
+for (const tipo of ['touchstart', 'touchend', 'touchcancel', 'mousedown', 'keydown']) {
+  window.addEventListener(tipo, ajustarGiroPorEntrada, { capture: true, passive: true });
+}
 
 /* ===== Brújula en cinta, como en el recorrido de Álamos: rumbo arriba al centro
    y marcas doradas hacia las otras fotos ===== */
@@ -302,7 +320,7 @@ function buildMarkers() {
   const desarrollos = hayFichaAlamos ? D.loteos : [...D.loteos, ALAMOS];
   for (const [i, l] of desarrollos.entries()) {
     const referencia = l === ALAMOS;
-    if (lens.propiedades && !coincide(l)) continue;
+    if (!lens.propiedades || !coincide(l)) continue;
     const a = aim(l.ll, l.ele);
     if (!enLocalidad(l)) continue;
     const lejano = a.d > DISTANCIA_CARTEL_COMPACTO;
@@ -822,13 +840,6 @@ $('blueBtn').onclick = async () => {
 };
 paintBlue();
 
-/* ================= Giroscopio ================= */
-gyro.isSupported().then(ok => {
-  if (!ok || !matchMedia('(pointer:coarse)').matches) return;
-  $('gyroBtn').hidden = false;
-  $('gyroBtn').onclick = async () => { await gyro.toggle(); $('gyroBtn').setAttribute('aria-pressed', String(gyro.isEnabled())); };
-}).catch(() => {});
-
 /* ================= Arranque ================= */
 let visorListo = false, catalogoInicial = true, consultando = false, ultimaLectura = 0;
 let propiedadesDisponibles = false, proyectosDisponibles = false;
@@ -890,4 +901,4 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.__recorrido = { viewer, markers, stations, moveTo, openPop, get sites() { return sites; }, data: D, get current() { return current; } };
 }
 
-instalarControlesMoviles({ viewer, markers, stations, moveTo });
+instalarControlesMoviles({ viewer, markers, stations, moveTo, gyroscope: gyro });
