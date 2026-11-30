@@ -261,3 +261,47 @@ html.comarca-explorando body {
 }
 .comarca-abierta[data-ampliada] .comarca-ayuda,
 .comarca-abierta[data-ampliada].comarca-cargada .comarca-barra { display: none; }
+
+/* Mientras crece la foto, el contenido que le sigue no debe arrastrar la página. */
+html:has(.comarca-abierta[data-apertura="pagina"]:not([hidden])) { overflow-anchor: none; }
+body:has(.comarca-abierta[data-apertura="pagina"][data-en-pantalla]:not([hidden])) #bcHost {
+  display: none;
+}
+.comarca-abierta[data-apertura] .comarca-escena { isolation: isolate; overflow: hidden; animation: none; }
+.comarca-abierta[data-apertura="pagina"] {
+  --comarca-alto-abierto: max(420px, calc(100svh - 96px));
+  position: relative; width: 100%; scroll-margin-top: 80px;
+}
+.comarca-integrada .comarca-abierta[data-apertura="pagina"]:not([data-ampliada]) :is(.comarca-escena, iframe) {
+  height: var(--comarca-alto-abierto); width: 100%;
+}
+.comarca-abierta[data-apertura] .comarca-barra {
+  position: absolute; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+  min-height: 0; padding: 0; background: transparent;
+}
+.comarca-abierta[data-apertura] .comarca-ayuda,
+.comarca-abierta[data-apertura].comarca-cargada .comarca-barra { display: none; }
+.comarca-abierta[data-apertura] .comarca-cerrar { background: rgb(13 16 20 / 68%); }
+.comarca-foto-entrada {
+  position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 100%;
+  background-size: cover; background-repeat: no-repeat; pointer-events: none;
+  transition: opacity 950ms ease-in-out;
+}
+.comarca-foto-entrada > .comarca-marco { width: 100%; height: 100%; min-height: 0; animation: comarca-despejar 650ms ease both; }
+@keyframes comarca-despejar { to { opacity: 0; } }
+.comarca-abierta.comarca-cargada .comarca-foto-entrada { opacity: 0; }
+.comarca-abierta[data-apertura] .comarca-marca-lista {
+  z-index: 2; animation: comarca-firma 3.2s ease-in-out both;
+}
+@keyframes comarca-firma {
+  0%, 14%, 100% { opacity: 0; }
+  28%, 79% { opacity: 1; }
+}
+.comarca-integrada .comarca-abierta[data-apertura] iframe { transition: opacity 950ms ease-in-out; }
+@media (max-width: 720px) {
+  .comarca-abierta[data-apertura="pagina"] { --comarca-alto-abierto: max(360px, calc(100svh - 72px)); scroll-margin-top: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comarca-abierta[data-apertura] :is(.comarca-marca, .comarca-foto-entrada > .comarca-marco) { animation: none; opacity: 0; }
+  .comarca-integrada .comarca-abierta[data-apertura] :is(iframe, .comarca-foto-entrada) { transition: none; }
+}

@@ -1,4 +1,5 @@
-import { instalarControlesMoviles } from './movil.mjs?v=3';
+import { instalarControlesMoviles } from './movil.mjs?v=5';
+import { instalarSatelites } from './satelites.mjs';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
@@ -67,11 +68,15 @@ let blue = q.get('h') === '1';
 let photoRevision = 0;
 const assetRoot = '/assets/recorridos/comarca';
 // Las URLs canónicas pueden estar en la caché con la edición fotográfica anterior.
-const mediaVersions = { v23: 3, v24: 2 };
-const mediaUrl = (s, url) => mediaVersions[s.id] ? url + '?v=' + mediaVersions[s.id] : url;
-const fastOf = s => mediaUrl(s, blue ? `${assetRoot}/media-2k-azul/${s.id}.jpg` : s.imgFast);
-const midOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-4k.webp` : s.img);
-const hiOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-8k.webp` : s.imgHi);
+const mediaVersions = { v23: 3, v24: 2, v30: 2 };
+const blueVersions = { ...mediaVersions, v18: 1, v24: 3, v26: 1, v27: 1, v28: 1, v30: 2 };
+const mediaUrl = (s, url, night = false) => {
+  const version = (night ? blueVersions : mediaVersions)[s.id];
+  return version ? url + '?v=' + version : url;
+};
+const fastOf = s => mediaUrl(s, blue ? `${assetRoot}/media-2k-azul/${s.id}.jpg` : s.imgFast, blue);
+const midOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-4k.webp` : s.img, blue);
+const hiOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-8k.webp` : s.imgHi, blue);
 
 /* Propiedades: una dirección con varias unidades es un edificio */
 let sites = [];
@@ -901,4 +906,6 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.__recorrido = { viewer, markers, stations, moveTo, openPop, get sites() { return sites; }, data: D, get current() { return current; } };
 }
 
-instalarControlesMoviles({ viewer, markers, stations, moveTo, gyroscope: gyro });
+const estacionActual = () => current;
+instalarControlesMoviles({ viewer, markers, stations, moveTo, current: estacionActual, gyroscope: gyro });
+viewer.addEventListener('ready', () => instalarSatelites(viewer, estacionActual), { once: true });

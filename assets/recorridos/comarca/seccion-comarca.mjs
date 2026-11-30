@@ -52,16 +52,21 @@ function montarRecorrido(section) {
         </div>
       </div>
     </div>`;
-  const portada = section.querySelector('.comarca-portada');
   const openButton = section.querySelector('.comarca-entrar');
   const closeButton = section.querySelector('.comarca-cerrar');
   const container = section.querySelector('.comarca-abierta');
   const escena = section.querySelector('.comarca-escena');
   const marca = escena.querySelector('.comarca-marca');
+  const enPropiedades = /(?:^|\/)propiedades(?:\.html)?\/?$/i.test(location.pathname);
+  new IntersectionObserver(([entrada]) => {
+    container.toggleAttribute('data-en-pantalla', entrada.isIntersecting);
+  }).observe(container);
   const mostrarMarca = () => marca.classList.add('comarca-marca-lista');
   marca.decode().then(mostrarMarca, () => {});
   let frame;
   let origen;
+  let fondoInerte = [];
+  let limpiarEntrada, scrollDePortada;
   let finEspera;
   let avisoEspera;
   let observador;
@@ -83,7 +88,7 @@ function montarRecorrido(section) {
     avisoEspera = setTimeout(() => { demora.hidden = false; }, 12000);
   }
 
-  function ampliarEnTelefono() {
+  function ampliarEnVentana() {
     origen = { x: window.scrollX, y: window.scrollY };
     const pagina = document.documentElement;
     pagina.style.setProperty('--comarca-pagina-x', `-${origen.x}px`);
@@ -98,29 +103,52 @@ function montarRecorrido(section) {
     }
   }
 
+  function soltarVentana() {
+    const volverA = origen;
+    if (!volverA) return;
+    if (container.hasAttribute('popover')) {
+      container.hidePopover();
+      container.removeAttribute('popover');
+    }
+    fondoInerte.forEach(elemento => { elemento.inert = false; });
+    fondoInerte = [];
+    container.removeAttribute('aria-modal');
+    container.removeAttribute('data-ampliada');
+    container.removeAttribute('role');
+    container.removeAttribute('aria-label');
+    const pagina = document.documentElement;
+    pagina.classList.remove('comarca-explorando');
+    pagina.style.removeProperty('--comarca-pagina-x');
+    pagina.style.removeProperty('--comarca-pagina-y');
+    origen = undefined;
+    return volverA;
+  }
+
+  function aislarRecorrido() {
+    container.setAttribute('aria-modal', 'true');
+    for (let nodo = container; nodo !== document.body; nodo = nodo.parentElement) {
+      for (const hermano of nodo.parentElement.children) {
+        if (hermano === nodo || !(hermano instanceof HTMLElement) || hermano.inert ||
+            hermano.id === 'sp-staging-badge' || hermano.matches('script, style, link')) continue;
+        hermano.inert = true;
+        fondoInerte.push(hermano);
+      }
+    }
+  }
+
   function close() {
     if (!frame) return;
+    limpiarEntrada?.();
+    limpiarEntrada = undefined;
     cancelarEspera();
     frame.remove();
     frame = null;
-    const volverA = origen;
-    if (volverA) {
-      if (container.hasAttribute('popover')) {
-        container.hidePopover();
-        container.removeAttribute('popover');
-      }
-      container.removeAttribute('data-ampliada');
-      container.removeAttribute('role');
-      container.removeAttribute('aria-label');
-      const pagina = document.documentElement;
-      pagina.classList.remove('comarca-explorando');
-      pagina.style.removeProperty('--comarca-pagina-x');
-      pagina.style.removeProperty('--comarca-pagina-y');
-      origen = undefined;
-    }
+    const volverA = soltarVentana() || scrollDePortada;
+    scrollDePortada = undefined;
     container.classList.remove('comarca-cargada');
     container.hidden = true;
-    portada.hidden = false;
+    delete container.dataset.apertura;
+    openButton.hidden = false;
     openButton.setAttribute('aria-expanded', 'false');
     section.setAttribute('aria-labelledby', 'comarca-titulo');
     section.removeAttribute('aria-label');
@@ -130,15 +158,37 @@ function montarRecorrido(section) {
   openButton.addEventListener('click', event => {
     if (frame) return;
     const telefono = pantallaDeTelefono.matches;
+    const abrirAmpliado = telefono && enPropiedades;
+    const modo = abrirAmpliado ? 'ventana' : 'pagina';
     const entradaPorTeclado = event.detail === 0;
     const inicioEntrada = performance.now();
+    const caja = openButton.getBoundingClientRect();
+    container.dataset.apertura = modo;
+    scrollDePortada = { x: scrollX, y: scrollY };
     container.hidden = false;
-    if (telefono) ampliarEnTelefono();
-    else portada.hidden = true;
+    if (abrirAmpliado) ampliarEnVentana();
+    else openButton.hidden = true;
     frame = document.createElement('iframe');
     frame.title = 'Buscador de propiedades en 360° de la Comarca Andina';
     frame.allow = "fullscreen 'self'; gyroscope 'self'; accelerometer 'self'";
     const marcoAlAbrir = frame;
+    frame.dataset.apertura = modo;
+    frame.addEventListener('comarca-volver', close);
+    if (abrirAmpliado) aislarRecorrido();
+    if (!abrirAmpliado) {
+      frame.addEventListener('comarca-vista-ampliada', event => {
+        if (event.currentTarget !== frame || typeof event.detail !== 'boolean') return;
+        event.preventDefault();
+        if (event.detail && !origen) {
+          ampliarEnVentana();
+          aislarRecorrido();
+          container.classList.add('comarca-cargada');
+        } else if (!event.detail && origen) {
+          const volverA = soltarVentana();
+          window.scrollTo({ left: volverA.x, top: volverA.y, behavior: 'instant' });
+        }
+      });
+    }
     frame.addEventListener('load', () => {
       if (frame !== marcoAlAbrir) return;
       const doc = frame.contentDocument;
@@ -147,11 +197,11 @@ function montarRecorrido(section) {
       const mostrarCuandoListe = () => {
         if (!nombre?.textContent.trim()) return;
         cancelarEspera();
-        const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2150;
+        const pausa = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2620;
         finEspera = setTimeout(() => {
           if (frame !== marcoAlAbrir) return;
           frame.classList.add('comarca-lista');
-          if (telefono && doc.querySelector('.home-link')) {
+          if (doc.querySelector('.home-link')) {
             if (entradaPorTeclado && document.activeElement === closeButton) {
               doc.querySelector('.home-link').focus({ preventScroll: true });
             }
@@ -164,29 +214,29 @@ function montarRecorrido(section) {
         observador.observe(nombre, { childList: true, subtree: true, characterData: true });
         mostrarCuandoListe();
       }
-      if (telefono) {
-        const salir = doc.querySelector('.top .home-link');
-        if (salir) {
-          const destino = location.pathname.includes('propiedades') ? 'Propiedades' : 'Inicio';
-          salir.setAttribute('aria-label', 'Cerrar recorrido y volver a ' + destino);
-          salir.title = salir.getAttribute('aria-label');
-          salir.addEventListener('click', event => {
-            event.preventDefault();
-            close();
-          });
-        }
-        conectarToqueDeFondo(frame, close);
-      } else {
-        for (const marca of doc.querySelectorAll('.top .home-link, .top .sep')) marca.style.display = 'none';
-        conectarGestos(frame);
+      const salir = doc.querySelector('.top .home-link');
+      if (salir) {
+        salir.setAttribute('aria-label', 'Cerrar recorrido y volver a ' + (enPropiedades ? 'Propiedades' : 'Inicio'));
+        salir.title = salir.getAttribute('aria-label');
+        const texto = doc.createElement('span');
+        texto.className = 'comarca-volver';
+        texto.textContent = 'Volver a la página';
+        salir.prepend(texto);
+        salir.addEventListener('click', event => {
+          event.preventDefault();
+          close();
+        });
       }
+      if (abrirAmpliado) conectarToqueDeFondo(frame, close);
+      else conectarGestos(frame);
       frame.contentWindow.addEventListener('keydown', event => {
-        if (event.key !== 'Escape' || doc.fullscreenElement ||
+        if (event.key !== 'Escape' || doc.fullscreenElement || (!abrirAmpliado && container.hasAttribute('data-ampliada')) ||
             doc.querySelector('.stage.clean,.pop:not([hidden]),.sheet:not([hidden])')) return;
         close();
       });
     });
     escena.prepend(frame);
+    limpiarEntrada = animarEntrada({ boton: openButton, caja, container, escena, modo });
     // Cargar bajo la foto de portada y revelar al primer panorama renderizado.
     const cargarVisor = () => {
       if (frame !== marcoAlAbrir) return;
@@ -206,12 +256,9 @@ function montarRecorrido(section) {
     section.removeAttribute('aria-labelledby');
     section.setAttribute('aria-label', 'Recorrido por la Comarca Andina');
     if (!telefono || entradaPorTeclado) closeButton.focus({ preventScroll: true });
-    if (telefono) return;
-    const limiteSuperior = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-    const caja = section.getBoundingClientRect();
-    if (caja.top < limiteSuperior - 4 || caja.bottom > window.innerHeight) {
-      section.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    if (!abrirAmpliado) container.scrollIntoView({
+      block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    });
   });
   closeButton.addEventListener('click', close);
   container.addEventListener('keydown', event => {
@@ -255,7 +302,8 @@ function conectarGestos(frame) {
   const inner = frame.contentWindow;
   const doc = frame.contentDocument;
   // Las fichas y los controles retienen la rueda y el gesto táctil del visitante.
-  const esPaisaje = element => !doc.fullscreenElement && Boolean(element.closest?.('#pano')) && !element.closest('.pop, .filters, .sheet');
+  const ampliado = () => Boolean(doc.fullscreenElement) || frame.closest('.comarca-abierta').hasAttribute('data-ampliada');
+  const esPaisaje = element => !ampliado() && Boolean(element.closest?.('#pano')) && !element.closest('.pop, .filters, .sheet');
   const scroll = dy => window.scrollBy({ top: dy, behavior: 'instant' });
   inner.addEventListener('wheel', event => {
     if (!esPaisaje(event.target) || event.ctrlKey || event.metaKey || !event.deltaY) return;
@@ -293,11 +341,50 @@ function conectarGestos(frame) {
   inner.addEventListener('touchcancel', terminar, { capture: true, passive: true });
 
   inner.addEventListener('keydown', event => {
-    if (doc.fullscreenElement) return;
+    if (ampliado()) return;
     if (['PageDown', 'PageUp'].includes(event.key) &&
         (event.target === doc.body || event.target === doc.documentElement || esPaisaje(event.target))) {
       event.preventDefault();
       scroll((event.key === 'PageDown' ? 1 : -1) * window.innerHeight * .85);
     }
   });
+}
+
+function animarEntrada({ boton, caja, container, escena, modo }) {
+  const foto = boton.querySelector('picture img');
+  const origen = document.createElement('div');
+  origen.className = 'comarca-foto-entrada';
+  origen.setAttribute('aria-hidden', 'true');
+  origen.inert = true;
+  origen.style.backgroundImage = 'url("' + foto.currentSrc + '")';
+  origen.style.backgroundPosition = getComputedStyle(foto).objectPosition;
+  const rotulo = boton.querySelector('.comarca-marco').cloneNode(true);
+  rotulo.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  // Las variables del marco pertenecen al botón original, incluso en móvil.
+  const estilo = getComputedStyle(boton);
+  origen.style.setProperty('--marco-margen', estilo.getPropertyValue('--marco-margen'));
+  origen.append(rotulo);
+  escena.prepend(origen);
+  const animaciones = [];
+  const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const suave = { duration: 1650, easing: 'cubic-bezier(.42,0,.20,1)' };
+  const final = escena.getBoundingClientRect();
+  if (!reducir && modo === 'ventana') {
+    const superior = Math.max(0, caja.top), izq = Math.max(0, caja.left);
+    const der = Math.max(0, innerWidth - caja.right), inferior = Math.max(0, innerHeight - caja.bottom);
+    animaciones.push(container.animate([
+      { clipPath: `inset(${superior}px ${der}px ${inferior}px ${izq}px)` },
+      { clipPath: 'inset(0px)' }
+    ], suave));
+    animaciones.push(origen.animate([
+      { top: caja.top - final.top + 'px', left: caja.left - final.left + 'px', width: caja.width + 'px', height: caja.height + 'px' },
+      { top: '0px', left: '0px', width: final.width + 'px', height: final.height + 'px' }
+    ], suave));
+  } else if (!reducir) {
+    animaciones.push(escena.animate([{ height: caja.height+'px' }, { height: final.height+'px' }], suave));
+  }
+  return () => {
+    animaciones.forEach(animacion => animacion.cancel());
+    origen.remove();
+  };
 }
