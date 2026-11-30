@@ -1,4 +1,4 @@
-import { instalarControlesMoviles } from './movil.mjs?v=6';
+import { instalarControlesMoviles } from './movil.mjs?v=8';
 import { instalarSatelites } from './satelites.mjs?v=2';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
@@ -116,6 +116,9 @@ const retiredStations = new Map([
 ]);
 const stationId = retiredStations.get(requestedStation) ?? requestedStation;
 let current = Object.hasOwn(byId, stationId) ? byId[stationId] : byId.v18;
+const visitas = [];
+const estacionAnterior = () => visitas.at(-1)?.estacion;
+const officeButton = $('officeBtn');
 const lens = { paisaje: q.get('paisaje') !== '0', propiedades: q.get('l') === 'p' };
 const filter = { op: '', types: new Set(), city: '', beds: 0, fin: false };
 let busy = false;
@@ -303,8 +306,8 @@ function buildMarkers() {
   const list = [], hotspots = [];
   occupied.length = 0;
 
-  // 0. La oficina de Sur Patagonian, siempre presente (en las dos lentes), como en Álamos
-  {
+  // La oficina tiene su propio control, independiente de Propiedades y Paisaje.
+  if (officeButton.getAttribute('aria-pressed') === 'true') {
     const a = aim(OFFICE.ll, OFFICE.ele);
     if (a.d > 60 && a.d < 20000) {
       const w = 64 + textPx(OFFICE.name, 13), h = 52, stem = a.d < 3000 ? 70 : 44;
@@ -683,8 +686,9 @@ function prefetchNear() {
   stations.filter(s => s !== current).sort((a, b) => distance(current.ll, a.ll) - distance(current.ll, b.ll)).slice(0, 4).forEach(prefetch);
 }
 
-async function moveTo(target, lookAt) {
-  if (busy || !target) return;
+async function moveTo(target, lookAt, volver = false) {
+  const regreso = volver ? visitas.at(-1) : null;
+  if (busy || !target || (volver && regreso?.estacion !== target)) return;
   if (target === current) { if (lookAt) faceTo(lookAt); return; }
   busy = true; ++photoRevision; clearTimeout(upgradeTimer); closePop(true); closeDest(); firstGesture();
   const stage = $('stage');
@@ -697,20 +701,23 @@ async function moveTo(target, lookAt) {
     // Giro y empuje hacia adelante al mismo tiempo
     const turn = Math.abs(wrap(course - viewer.getPosition().yaw * DEG));
     stage.classList.add('moving');
-    const z0 = viewer.getZoomLevel();
+    const salida = { estacion: current, posicion: viewer.getPosition(), zoom: viewer.getZoomLevel() };
     await Promise.all([
-      viewer.animate({ yaw: course * RAD, pitch: look * RAD, zoom: Math.min(100, z0 + 40), speed: Math.max(420, Math.min(620, 300 + turn * 1.8)) }),
+      viewer.animate({ yaw: course * RAD, pitch: look * RAD, zoom: Math.min(100, salida.zoom + 40), speed: Math.max(420, Math.min(620, 300 + turn * 1.8)) }),
       ready,
     ]);
     mark('empuje');
     const arrivalYaw = lookAt ? bearing(target.ll, lookAt.ll) : course;
-    await viewer.setPanorama(fastOf(target), {
+    const cargada = await viewer.setPanorama(fastOf(target), {
       sphereCorrection: correction(target),
-      position: { yaw: arrivalYaw * RAD, pitch: -8 * RAD },
-      zoom: 30,
+      position: regreso?.posicion ?? { yaw: arrivalYaw * RAD, pitch: -8 * RAD },
+      zoom: regreso?.zoom ?? 30,
       transition: { speed: 320, rotation: false, effect: 'fade' },
       showLoader: false,
     });
+    if (cargada === false) return;
+    if (volver) visitas.pop();
+    else visitas.push(salida);
     mark('fundido');
     const cambiaLocalidad = current.locality !== target.locality;
     current = target;
@@ -720,7 +727,8 @@ async function moveTo(target, lookAt) {
     stage.classList.remove('moving');
     buildMarkers(); buildTape(); setHere(target); saveUrl(); prefetchNear();
     // La vista se abre sola, sin bloquear: ya se puede seguir navegando
-    viewer.animate({ zoom: 0, speed: 700 }).then(() => upgrade(target));
+    if (volver) upgrade(target);
+    else viewer.animate({ zoom: 0, speed: 700 }).then(() => upgrade(target));
     if (lookAt) openPlaceAfterMove(lookAt);
   } finally {
     stage.classList.remove('moving');
@@ -821,6 +829,14 @@ function toggleLens(k, on = !lens[k]) {
   document.body.classList.toggle('props', lens.propiedades);
   closePop(true); buildMarkers(); saveUrl();
 }
+officeButton.addEventListener('click', () => {
+  const mostrar = officeButton.getAttribute('aria-pressed') !== 'true';
+  officeButton.setAttribute('aria-pressed', String(mostrar));
+  officeButton.title = mostrar ? 'Ocultar la oficina' : 'Mostrar la oficina';
+  if (popState?.kind === 'office' || pendingMarker?.data?.kind === 'office') closePop(true);
+  if (viewer.state.ready) buildMarkers();
+});
+
 document.querySelectorAll('.lens').forEach(b => b.onclick = () => toggleLens(b.dataset.lens));
 document.querySelector('[data-lens="paisaje"]').setAttribute('aria-pressed', String(lens.paisaje));
 if (lens.propiedades) { document.querySelector('[data-lens="propiedades"]').setAttribute('aria-pressed', 'true'); $('filters').hidden = false; document.body.classList.add('props'); }
@@ -907,5 +923,5 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
 }
 
 const estacionActual = () => current;
-instalarControlesMoviles({ viewer, markers, stations, moveTo, current: estacionActual, gyroscope: gyro });
+instalarControlesMoviles({ viewer, markers, stations, moveTo, current: estacionActual, estacionAnterior, gyroscope: gyro });
 viewer.addEventListener('ready', () => instalarSatelites(viewer, estacionActual), { once: true });
