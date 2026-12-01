@@ -445,9 +445,28 @@ function buildMarkers() {
     }
   }
 
-  markers.setMarkers(list);
+  aplicarMarcas(list);
   scheduleCenterHighlight();
   updateCount();
+}
+// Sólo se tocan las marcas que cambiaron. Reemplazarlas todas en cada pasada
+// las recreaba y los rótulos fijos, como el de la ruta, parpadeaban.
+const marcasPuestas = new Map();
+function aplicarMarcas(list) {
+  const firmas = new Map(list.map(m => [m.id, JSON.stringify(m)]));
+  for (const id of [...marcasPuestas.keys()]) {
+    if (firmas.has(id)) continue;
+    markers.removeMarker(id, false);
+    marcasPuestas.delete(id);
+  }
+  for (const m of list) {
+    const firma = firmas.get(m.id);
+    if (marcasPuestas.get(m.id) === firma) continue;
+    if (marcasPuestas.has(m.id)) markers.updateMarker(m, false);
+    else markers.addMarker(m, false);
+    marcasPuestas.set(m.id, firma);
+  }
+  markers.renderMarkers();
 }
 
 /* ================= Filtros ================= */

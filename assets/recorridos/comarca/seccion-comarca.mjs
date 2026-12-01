@@ -198,9 +198,65 @@ function montarRecorrido(section) {
     paso(inicio);
   }
 
+  // Al salir, el visor se desvanece sobre la foto y la foto vuelve al tamaño y al
+  // lugar de la portada: el recorrido inverso de la apertura, más breve.
+  const DURACION_CIERRE = 750;
+  let cerrando = false;
+  let cuadroCierre;
+  let finCierre;
+  function encogerHaciaPortada() {
+    const ampliado = container.hasAttribute('data-ampliada');
+    const estilo = container.style;
+    const partida = window.scrollY;
+    const llegada = scrollDePortada ? scrollDePortada.y : partida;
+    const altoPortada = openButton.getBoundingClientRect().height;
+    const subir = partida - llegada;
+    const bajar = ampliado ? 0 : escena.offsetHeight - altoPortada - subir;
+    // Si la persona se alejó de la sección no hay recorrido que mostrar.
+    if (!ampliado && Math.abs(subir) > window.innerHeight) { terminarCierre(); return; }
+    cerrando = true;
+    container.setAttribute('data-cerrando', '');
+    container.setAttribute('data-creciendo', '');
+    const inicio = performance.now();
+    let ultimoScroll = partida;
+    const paso = ahora => {
+      const t = Math.min(1, Math.max(0, (ahora - inicio) / DURACION_CIERRE));
+      const avance = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      if (ampliado) {
+        const portada = openButton.getBoundingClientRect();
+        estilo.setProperty('--comarca-portada-arriba', portada.top + 'px');
+        estilo.setProperty('--comarca-portada-abajo', (container.clientHeight - portada.bottom) + 'px');
+        estilo.setProperty('--comarca-avance', (1 - avance).toFixed(4));
+      } else {
+        // Si la persona mueve la página mientras cierra, manda su gesto.
+        if (Math.abs(window.scrollY - ultimoScroll) > 2) { terminarCierre(); return; }
+        const arriba = Math.round(subir * avance);
+        estilo.setProperty('--comarca-foto-alto', (altoPortada + subir - arriba + bajar - Math.round(bajar * avance)) + 'px');
+        window.scrollTo({ top: partida - arriba, behavior: 'instant' });
+        ultimoScroll = window.scrollY;
+      }
+      if (t < 1) { cuadroCierre = requestAnimationFrame(paso); return; }
+      container.setAttribute('data-cerrando', 'fin');
+      finCierre = setTimeout(terminarCierre, 230);
+    };
+    paso(inicio);
+  }
+
   function close() {
-    if (!frame) return;
+    if (!frame || cerrando) return;
     cancelarEspera();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || container.hasAttribute('data-creciendo')) {
+      terminarCierre();
+      return;
+    }
+    encogerHaciaPortada();
+  }
+  function terminarCierre() {
+    if (!frame) return;
+    cerrando = false;
+    cancelAnimationFrame(cuadroCierre);
+    clearTimeout(finCierre);
+    container.removeAttribute('data-cerrando');
     soltarCrecimiento();
     frame.remove();
     frame = null;
