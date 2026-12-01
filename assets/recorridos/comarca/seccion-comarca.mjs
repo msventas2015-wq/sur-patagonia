@@ -142,9 +142,65 @@ function montarRecorrido(section) {
     }
   }
 
+  // La foto de portada crece hasta el tamaño del visor desde el lugar que ocupa.
+  // En la página, el desplazamiento acompaña para que el visor termine entero en pantalla.
+  const DURACION_APERTURA = 1650;
+  let cuadroApertura;
+  function soltarCrecimiento() {
+    cancelAnimationFrame(cuadroApertura);
+    container.removeAttribute('data-creciendo');
+    for (const nombre of ['avance', 'foto-alto', 'portada-arriba', 'portada-abajo']) {
+      container.style.removeProperty('--comarca-' + nombre);
+    }
+  }
+  function crecerDesdePortada(caja, ampliado) {
+    soltarCrecimiento();
+    const partida = window.scrollY;
+    const margen = parseFloat(getComputedStyle(container).scrollMarginTop) || 0;
+    const tope = document.scrollingElement.scrollHeight - window.innerHeight;
+    const llegada = ampliado ? partida : Math.max(0, Math.min(tope, partida + caja.top - margen));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!ampliado) window.scrollTo({ top: llegada, behavior: 'instant' });
+      return;
+    }
+    const estilo = container.style;
+    // Cada borde avanza en píxeles enteros y en un solo sentido.
+    const subir = llegada - partida;
+    const bajar = ampliado ? 0 : escena.offsetHeight - caja.height - subir;
+    container.setAttribute('data-creciendo', '');
+    const inicio = performance.now();
+    let acompanar = !ampliado;
+    let ultimoScroll = partida;
+    const paso = ahora => {
+      const t = Math.min(1, Math.max(0, (ahora - inicio) / DURACION_APERTURA));
+      const avance = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      if (ampliado) {
+        // Safari puede cambiar el área visible al aplicar viewport-fit=cover:
+        // la portada y el alto disponible se miden en cada cuadro.
+        const portada = openButton.getBoundingClientRect();
+        estilo.setProperty('--comarca-portada-arriba', portada.top + 'px');
+        estilo.setProperty('--comarca-portada-abajo', (container.clientHeight - portada.bottom) + 'px');
+        estilo.setProperty('--comarca-avance', avance.toFixed(4));
+      } else {
+        // Si la persona mueve la página mientras abre, manda su gesto.
+        if (acompanar && Math.abs(window.scrollY - ultimoScroll) > 2) acompanar = false;
+        const arriba = Math.round(subir * avance);
+        estilo.setProperty('--comarca-foto-alto', (caja.height + arriba + Math.round(bajar * avance)) + 'px');
+        if (acompanar) {
+          window.scrollTo({ top: t < 1 ? partida + arriba : llegada, behavior: 'instant' });
+          ultimoScroll = window.scrollY;
+        }
+      }
+      if (t < 1) cuadroApertura = requestAnimationFrame(paso);
+      else soltarCrecimiento();
+    };
+    paso(inicio);
+  }
+
   function close() {
     if (!frame) return;
     cancelarEspera();
+    soltarCrecimiento();
     frame.remove();
     frame = null;
     const volverA = soltarVentana() || scrollDePortada;
@@ -165,10 +221,12 @@ function montarRecorrido(section) {
     const modo = abrirAmpliado ? 'ventana' : 'pagina';
     const entradaPorTeclado = event.detail === 0;
     const inicioEntrada = performance.now();
+    const cajaPortada = openButton.getBoundingClientRect();
     container.dataset.apertura = modo;
     scrollDePortada = { x: scrollX, y: scrollY };
     container.hidden = false;
     if (abrirAmpliado) ampliarEnVentana();
+    crecerDesdePortada(cajaPortada, abrirAmpliado);
     openButton.inert = true;
     frame = document.createElement('iframe');
     frame.title = 'Buscador de propiedades en 360° de la Comarca Andina';

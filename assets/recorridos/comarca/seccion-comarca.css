@@ -206,13 +206,9 @@
   .comarca-integrada .comarca-ayuda-tactil { display: inline; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .comarca-abierta[data-apertura]:not([hidden]) {
-    animation: comarca-abrir-lateral 1.65s cubic-bezier(.42,0,.2,1);
-  }
-  @keyframes comarca-abrir-lateral {
-    from { clip-path: inset(0 50%); }
-    to { clip-path: inset(0 0%); }
-  }
+  /* El texto de la portada se disuelve sobre la misma foto, que después crece. */
+  .comarca-abierta[data-apertura]:not([hidden]) { animation: comarca-asomar .3s ease-out; }
+  @keyframes comarca-asomar { from { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .comarca-abierta:not([hidden]) .comarca-marca-lista { animation: comarca-presencia-quieta 2s step-end; }
@@ -312,6 +308,27 @@ body:has(.comarca-abierta[data-apertura="pagina"][data-en-pantalla]:not([hidden]
 @media (max-width: 720px) {
   .comarca-abierta[data-apertura="pagina"] { --comarca-alto-abierto: max(360px, calc(100svh - 72px)); scroll-margin-top: 64px; }
 }
+
+/* Crecimiento desde la portada. El módulo fija el alto de la foto (página) o
+   lleva --comarca-avance de 0 a 1 (pantalla completa) y retira data-creciendo
+   al terminar: el estado final es el de las reglas previas. El visor conserva
+   su tamaño final mientras la foto crece. */
+.comarca-integrada .comarca-abierta[data-apertura="pagina"][data-creciendo]:not([data-ampliada]) .comarca-escena {
+  height: var(--comarca-foto-alto);
+}
+.comarca-integrada .comarca-abierta[data-apertura="pagina"][data-creciendo]:not([data-ampliada]) iframe {
+  position: absolute; left: 0; top: calc((100% - var(--comarca-alto-abierto)) / 2);
+}
+.comarca-abierta[data-creciendo][data-ampliada] {
+  clip-path: inset(calc(var(--comarca-portada-arriba) * (1 - var(--comarca-avance))) 0
+    calc(var(--comarca-portada-abajo) * (1 - var(--comarca-avance))));
+}
+.comarca-abierta[data-creciendo][data-ampliada] .comarca-escena {
+  position: absolute; left: 0;
+  top: calc(var(--comarca-portada-arriba) * (1 - var(--comarca-avance)));
+  height: calc(100% - (var(--comarca-portada-arriba) + var(--comarca-portada-abajo)) * (1 - var(--comarca-avance)));
+}
+.comarca-abierta[data-creciendo][data-ampliada] iframe { position: fixed; top: 0; left: 0; }
 @media (prefers-reduced-motion: reduce) {
   .comarca-abierta[data-apertura] .comarca-marca { animation: none; opacity: 0; }
   .comarca-integrada .comarca-abierta[data-apertura] iframe { transition: none; }
