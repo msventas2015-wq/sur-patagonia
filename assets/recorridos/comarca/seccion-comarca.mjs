@@ -153,7 +153,7 @@ function montarRecorrido(section) {
       container.style.removeProperty('--comarca-' + nombre);
     }
   }
-  function crecerDesdePortada(caja, ampliado) {
+  function crecerDesdePortada(caja, ampliado, alTerminar) {
     soltarCrecimiento();
     const partida = window.scrollY;
     const margen = parseFloat(getComputedStyle(container).scrollMarginTop) || 0;
@@ -161,6 +161,7 @@ function montarRecorrido(section) {
     const llegada = ampliado ? partida : Math.max(0, Math.min(tope, partida + caja.top - margen));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (!ampliado) window.scrollTo({ top: llegada, behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(alTerminar));
       return;
     }
     const estilo = container.style;
@@ -192,7 +193,7 @@ function montarRecorrido(section) {
         }
       }
       if (t < 1) cuadroApertura = requestAnimationFrame(paso);
-      else soltarCrecimiento();
+      else { soltarCrecimiento(); alTerminar(); }
     };
     paso(inicio);
   }
@@ -226,7 +227,6 @@ function montarRecorrido(section) {
     scrollDePortada = { x: scrollX, y: scrollY };
     container.hidden = false;
     if (abrirAmpliado) ampliarEnVentana();
-    crecerDesdePortada(cajaPortada, abrirAmpliado);
     openButton.inert = true;
     frame = document.createElement('iframe');
     frame.title = 'Buscador de propiedades en 360° de la Comarca Andina';
@@ -310,7 +310,8 @@ function montarRecorrido(section) {
       marcoAlAbrir.src = rutaVisor + '?' + vista;
     };
     avisarSiDemora();
-    requestAnimationFrame(() => requestAnimationFrame(cargarVisor));
+    // El arranque del visor ocupa el hilo principal: empieza cuando la foto terminó de crecer.
+    crecerDesdePortada(cajaPortada, abrirAmpliado, cargarVisor);
     openButton.setAttribute('aria-expanded', 'true');
     section.removeAttribute('aria-labelledby');
     section.setAttribute('aria-label', 'Recorrido por la Comarca Andina');
