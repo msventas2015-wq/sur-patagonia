@@ -1,5 +1,5 @@
 import { instalarControlesMoviles, mobile } from './movil.mjs?v=12';
-import { instalarSatelites } from './satelites.mjs?v=2';
+import { instalarSatelites } from './satelites.mjs?v=3';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
@@ -7,7 +7,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=turismo-jardin-2')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=el-paraiso-1')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
@@ -398,7 +398,7 @@ function buildMarkers() {
   // 3. Paisaje: lugares turísticos con nombre y cerros sobre el horizonte
   if (lens.paisaje) {
     const near = D.places.map(p => ({ p, ...aim(p.ll, p.ele) }))
-      .filter(({p, d}) => p.kind === 'lodging' ? p.city === current.locality && d < 16000 : d > 300 && d < 16000)
+      .filter(({p, d}) => p.kind === 'lodging' ? p.city === current.locality && d < 16000 : (d > 300 || p.stationId === current.id) && d < 16000)
       .sort((a, b) => Number(b.p.kind === 'lodging') - Number(a.p.kind === 'lodging') || a.d - b.d);
     // Indicador sutil: ícono de línea, nombre y distancia, tallo fino y rombito en el lugar.
     // Si el nombre no entra sin pisar otro, no se dibuja (nada de íconos sueltos).
@@ -406,7 +406,7 @@ function buildMarkers() {
       const alojamiento = x.p.kind === 'lodging';
       const w = 30 + Math.max(textPx(x.p.name, 12), textPx('a 10,5 km', 10));
       const pb = box(x.yaw + (w / 2 - 8) / pxPerDeg(), x.pitch + (26 + 18) / pxPerDeg() * RAD, w, 36);
-      if (!alojamiento && hits(pb)) continue;
+      if (!alojamiento && x.p.stationId !== current.id && hits(pb)) continue;
       occupy(x.yaw, x.pitch, pb);
       list.push({
         id: 'pl-' + x.p.name, position: { yaw: x.yaw * RAD, pitch: x.pitch }, anchor: 'bottom left', zIndex: 15,
@@ -596,6 +596,8 @@ function placeCard(p) {
   const maps = new URLSearchParams({api: '1', query: p.googlePlaceId ? p.name : `${p.ll[1]},${p.ll[0]}`});
   if (p.googlePlaceId) maps.set('query_place_id', p.googlePlaceId);
   const esAlojamiento = p.kind === 'lodging';
+  const enElLugar = p.stationId === current.id;
+  const ubicacion = enElLugar ? (esAlojamiento ? 'Estás en el jardín' : 'Estás en este lugar') : 'A ' + km(a.d) + ' de esta vista';
   const enlaces = esAlojamiento ? [
     [p.instagramUrl, 'Ver en Instagram'],
     [p.websiteUrl, 'Visitar la web'],
@@ -604,11 +606,11 @@ function placeCard(p) {
     <div class="bd">
       <div class="phead"><span class="ic">${svg(p.kind)}</span><span class="meta">${KIND[p.kind] || 'Lugar'}</span><button class="x" data-close aria-label="Cerrar">×</button></div>
       <h3>${esc(p.name)}</h3>
-      <div class="facts">${p.stationId === current.id ? 'Estás en el jardín' : 'A ' + km(a.d) + ' de esta vista'}${p.address ? ' · ' + esc(p.address) + ', ' + esc(p.city) : ' · ' + p.ele.toLocaleString('es-AR') + ' m de altura'}</div>
+      <div class="facts">${ubicacion}${p.address ? ' · ' + esc(p.address) + ', ' + esc(p.city) : ' · ' + p.ele.toLocaleString('es-AR') + ' m de altura'}</div>
       <div class="${esAlojamiento ? 'alojamiento-enlaces' : 'row'}">
         <a class="go" href="https://www.google.com/maps/search/?${esc(maps)}" target="_blank" rel="noopener noreferrer">${p.googlePlaceId ? 'Ver en Google Maps' : 'Ver ubicación en Maps'} ↗</a>
         ${enlaces.map(([url, texto]) => `<a class="go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${texto} <span aria-hidden="true">↗</span></a>`).join('')}
-        ${p.stationId === best.id ? `<button class="go" data-goto="${best.id}">Ver el exterior en 360°</button>` : best !== current ? `<button class="go" data-goto="${best.id}" data-look="${esc(p.name)}">Ver de más cerca</button>` : ''}
+        ${p.stationId === best.id && (esAlojamiento || !enElLugar) ? `<button class="go" data-goto="${best.id}">${esAlojamiento ? 'Ver el exterior en 360°' : 'Ver en 360°'}</button>` : best !== current ? `<button class="go" data-goto="${best.id}" data-look="${esc(p.name)}">Ver de más cerca</button>` : ''}
       </div>
       <div class="foot">${LOGO}</div>
     </div>`;
@@ -711,7 +713,7 @@ function prefetchNear() {
   stations.filter(s => s !== current).sort((a, b) => distance(current.ll, a.ll) - distance(current.ll, b.ll)).slice(0, 4).forEach(prefetch);
 }
 
-// Un exterior con encuadre propio abre mirando a la fachada desde el jardín.
+// Algunas paradas tienen un encuadre de entrada elegido para el lugar.
 function encuadreExterior(s) {
   return { yaw: s.entrada.yaw * RAD, pitch: s.entrada.pitch * RAD };
 }
