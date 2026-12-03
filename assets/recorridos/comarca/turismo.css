@@ -1,83 +1,60 @@
-.turismo-tools {
-  position: absolute;
-  z-index: 7;
-  top: 96px;
-  left: max(var(--gutter), env(safe-area-inset-left));
-  max-width: calc(100% - 90px);
-}
-.turismo-actions { display: flex; align-items: center; gap: 8px; }
-.turismo-actions > *, #turismoPanel {
-  color: var(--text);
-  background: var(--glass-strong);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-.turismo-actions > * {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-decoration: none;
-}
-.turismo-head { padding: 0 12px; font-size: 13px; }
-.turismo-head[aria-expanded="true"] span { transform: rotate(180deg); }
-.turismo-tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .dock .turismo-ig { color: inherit; text-decoration: none; }
 .dock .turismo-ig svg { width: 18px; height: 18px; }
-#turismoPanel {
-  margin-top: 6px;
-  width: 278px;
-  max-width: 100%;
-  max-height: min(428px, calc(100dvh - 254px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 14px 12px;
-}
-#turismoPanel h2 {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 16px 4px 6px;
-}
+
+/* Una sola superficie mantiene el mismo anclaje al recorrer las dos listas. */
+.filter-heads { display: flex; flex: none; width: 100%; }
+.filter-heads .filters-head { flex: 1 1 auto; width: auto; min-width: 0; }
+.filter-heads .filters-head svg { flex: none; margin-left: auto; }
+.filter-heads:has(.filters-head[hidden]) .filters-head b + svg { margin-left: 0; }
+.filter-heads:not(:has([hidden])) .filters-head[aria-expanded="false"] { color: var(--muted); }
+#propertyFilters > #count { display: block; margin-top: 14px; color: var(--muted); font-size: 12px; font-weight: 500; }
+#turismoPanel h2 { margin-top: 0; }
 .turismo-lugar {
   width: 100%;
+  grid-template-columns: 18px 1fr 14px;
   min-height: 44px;
-  display: grid;
-  grid-template-columns: 18px 1fr 12px;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 4px;
+  border: 0;
+  background: transparent;
   text-align: left;
   line-height: 1.35;
-  font-size: 13px;
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-  background: transparent;
 }
-.turismo-lugar:last-child { border-bottom: 0; }
-.turismo-lugar:hover, .turismo-lugar:focus-visible, #alojamientos .turismo-lugar svg { color: var(--gold-2); }
-#alojamientos .turismo-lugar { font-size: 15px; font-weight: 600; }
+.turismo-lugar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.turismo-lugar > :last-child { text-align: right; color: var(--muted); }
+.turismo-lugar:focus-visible { outline-offset: -2px; }
+#alojamientos .turismo-lugar svg { color: var(--gold-2); }
 .alojamiento-pin .poi-t span { font-weight: 700; }
 .pop .alojamiento-enlaces { display: grid; gap: 8px; margin-top: 16px; }
 .pop .alojamiento-enlaces .go { margin: 0; gap: 5px; }
 .alojamiento-pin .poi-t small { color: var(--gold-2); text-transform: uppercase; letter-spacing: .12em; font-size: 9px; }
-.stage:has(#turismoPanel:not([hidden])) #filters,
-.stage:has(.sheet:not([hidden]), .pop:not([hidden])) .turismo-tools { visibility: hidden; }
-@media (min-width: 761px) {
-  .stage:has(.turismo-tools) #filters { max-height: calc(100% - 280px); top: calc(50% + 28px); }
-}
-@media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
-  .turismo-tools { top: calc(80px + env(safe-area-inset-top)); }
-  .stage:has(.turismo-tools) #filters {
-    --filter-top: calc(132px + env(safe-area-inset-top));
-    max-height: calc(100% - var(--filter-top) - 78px - env(safe-area-inset-bottom));
+.stage:has(#filters:not([hidden]) #filtersBody:not([hidden])) .here { opacity: 0; pointer-events: none; }
+.stage:has(.sheet:not([hidden]), .pop:not([hidden])) #filters:has(#filtersHead[hidden]) { visibility: hidden; }
+
+@media (min-width: 761px) and (min-height: 521px), (min-width: 761px) and (pointer: fine), (min-width: 761px) and (pointer: none) {
+  .filters {
+    --panel-top: max(84px, calc(50% - 216px));
+    top: var(--panel-top);
+    transform: none;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100% - var(--panel-top) - 84px);
+    overflow: hidden;
   }
-  #turismoPanel { max-height: min(42dvh, calc(100dvh - 213px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
-  .stage:has(#turismoPanel:not([hidden])) .travel-control { visibility: hidden; }
+  .filters:has(#filtersBody:not([hidden])) { height: 488px; }
+  .filters-body { overflow: auto; overscroll-behavior: contain; }
+  .filter-heads:not(:has([hidden])) .filters-head { padding-inline: 12px; gap: 8px; }
+  .filter-heads .filters-head:focus-visible { outline-offset: -3px; border-radius: 12px; }
+}
+
+@media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
+  .filters { --filter-top: calc(94px + env(safe-area-inset-top)); width: 304px; }
+  .filter-heads { width: max-content; max-width: 100%; gap: 4px; }
+  .filter-heads:has([hidden]) .filters-head { min-width: 116px; }
+  .filters:has(#filtersBody:not([hidden])) { height: 464px; }
+  .filters-body { flex: 1; }
+  #propertyFilters > #count { margin-top: 0; }
+  .stage:has(.sheet:not([hidden]), .pop:not([hidden])) #filters { visibility: hidden; }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .filters { --filter-top: calc(58px + env(safe-area-inset-top)); }
+  .pop.place.sheet-mode { align-items: flex-start; }
 }
