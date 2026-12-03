@@ -1,5 +1,5 @@
 import { instalarControlesMoviles, mobile } from './movil.mjs?v=12';
-import { instalarSatelites } from './satelites.mjs?v=3';
+import { instalarSatelites } from './satelites.mjs?v=5';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
@@ -7,7 +7,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=el-paraiso-1')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=altares-paso-1')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
@@ -70,7 +70,7 @@ let photoRevision = 0;
 const assetRoot = '/assets/recorridos/comarca';
 // Las URLs canónicas pueden estar en la caché con la edición fotográfica anterior.
 const mediaVersions = { v23: 3, v24: 2, v30: 2 };
-const blueVersions = { ...mediaVersions, v18: 1, v24: 3, v26: 1, v27: 1, v28: 1, v30: 2, v35: 1 };
+const blueVersions = { ...mediaVersions, v18: 1, v24: 3, v26: 1, v27: 1, v28: 1, v30: 2, v35: 1, v40: 1, v41: 1, v42: 1, v43: 1 };
 const mediaUrl = (s, url, night = false) => {
   const version = (night ? blueVersions : mediaVersions)[s.id];
   return version ? url + '?v=' + version : url;
@@ -305,6 +305,15 @@ function markerAnchor(length, radius = 4.5) {
   </svg>`;
 }
 
+function mismaVertical(s) {
+  return Boolean(current.serieVertical) && s.serieVertical === current.serieVertical;
+}
+function distanciaDeVista(s, d) {
+  if (!mismaVertical(s)) return km(d);
+  const desnivel = s.asl - current.asl;
+  return Math.round(Math.abs(desnivel)) + (desnivel > 0 ? ' m más arriba' : ' m más abajo');
+}
+
 function buildMarkers() {
   const list = [], hotspots = [];
   occupied.length = 0;
@@ -381,16 +390,24 @@ function buildMarkers() {
 
   // 2. Otras fotos: aros para moverse
   const others = stations.filter(s => s !== current).map(s => ({ s, d: distance(current.ll, s.ll) })).sort((a, b) => a.d - b.d);
+  const niveles = current.serieVertical ? stations.filter(mismaVertical).sort((a, b) => a.asl - b.asl) : [];
+  const nivel = niveles.indexOf(current);
   for (const { s, d } of others) {
-    const yaw = bearing(current.ll, s.ll), pitch = elevation(d, s.asl - current.asl);
+    const vertical = mismaVertical(s);
+    if (vertical && Math.abs(niveles.indexOf(s) - nivel) !== 1) continue;
+    const sentido = Math.sign(s.asl - current.asl);
+    // En la misma vertical, diferencias de GPS de un metro no definen el rumbo.
+    // Acercar ambas flechas al encuadre del pueblo permite elegir subir o bajar.
+    const yaw = vertical ? current.entrada.yaw - sentido * 14 : bearing(current.ll, s.ll);
+    const pitch = vertical ? (current.entrada.pitch + sentido * 13) * RAD : elevation(d, s.asl - current.asl);
     hotspots.push({ yaw: yaw * RAD, pitch: 0, color: 'rgba(255,255,255,.9)' });
     const rb = box(yaw, pitch, 54, 54);
     if (hits(rb)) continue;
     occupy(yaw, pitch, rb);
     const size = Math.round(Math.max(26, Math.min(46, 46 - d / 700)));
     list.push({
-      id: 'st-' + s.id, position: { yaw: yaw * RAD, pitch }, anchor: 'center center', zIndex: 20,
-      html: `<div class="ring-wrap" tabindex="0" role="button" aria-label="Moverse a ${esc(s.name)}, ${km(d)}"><div class="ring" style="--s:${Math.round(size * 0.6)}px"></div><div class="lbl">${esc(s.name)}<small>${km(d)}</small></div></div>`,
+      id: 'st-' + s.id, position: { yaw: yaw * RAD, pitch }, anchor: 'center center', zIndex: vertical ? 29 : 20,
+      html: `<div class="ring-wrap" tabindex="0" role="button" aria-label="Moverse a ${esc(s.name)}, ${distanciaDeVista(s, d)}"><div class="ring" style="--s:${Math.round(size * 0.6)}px"></div><div class="lbl">${esc(s.name)}<small>${distanciaDeVista(s, d)}</small></div></div>`,
       data: { kind: 'station', id: s.id },
     });
   }
@@ -729,8 +746,12 @@ async function moveTo(target, lookAt, volver = false) {
   busy = true; ++photoRevision; clearTimeout(upgradeTimer); closePop(true); closeDest(); firstGesture();
   const stage = $('stage');
   const d = Math.max(1, distance(current.ll, target.ll));
-  const course = bearing(current.ll, target.ll);
-  const look = Math.max(-60, Math.min(-4, elevation(d, target.asl - current.asl) * DEG));
+  const vertical = mismaVertical(target);
+  const posicion = viewer.getPosition();
+  const course = vertical ? posicion.yaw * DEG : bearing(current.ll, target.ll);
+  const look = vertical
+    ? Math.max(-75, Math.min(75, posicion.pitch * DEG + 9 * Math.sign(target.asl - current.asl)))
+    : Math.max(-60, Math.min(-4, elevation(d, target.asl - current.asl) * DEG));
   const ready = prefetch(target);
   const t0 = performance.now(), mark = k => (window.__tm = window.__tm || {}, window.__tm[k] = Math.round(performance.now() - t0));
   try {
@@ -910,7 +931,7 @@ function renderDest() {
     ${st.map(({ s, d }) => `<button class="dest" data-st="${s.id}" ${s === current ? 'aria-current="true"' : ''}>
       <span class="thumb" style="background-image:url('${mediaUrl(s, s.imgFast)}')"></span>
       <span><b>${esc(s.name)}</b><small>${esc(s.kind)}</small></span>
-      <span class="km">${s === current ? 'Estás acá' : km(d)}</span></button>`).join('')}`;
+      <span class="km">${s === current ? 'Estás acá' : distanciaDeVista(s, d)}</span></button>`).join('')}`;
   $('destList').querySelectorAll('[data-st]').forEach(b => b.onclick = () => moveTo(byId[b.dataset.st]));
   $('destList').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => abrirLugar(b.dataset.pl));
 }

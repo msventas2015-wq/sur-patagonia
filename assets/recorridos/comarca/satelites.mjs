@@ -126,7 +126,7 @@ export function instalarSatelites(viewer, estacionActual) {
     }
     if (!perfiles) {
       if (!carga) {
-        carga = fetch(new URL('./horizontes.json?v=3', import.meta.url))
+        carga = fetch(new URL('./horizontes.json?v=5', import.meta.url))
           .then(r => { if (!r.ok) throw Error('horizontes'); return r.json(); })
           .then(datos => { perfiles = datos; actualizar(); })
           .catch(() => { carga = null; });
