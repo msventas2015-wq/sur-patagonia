@@ -1,4 +1,4 @@
-const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
+export const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
 
 // La botonera móvil ya está en el HTML. Distribuir los controles de escritorio
 // al leer la página, independientemente de la descarga del visor y la panorámica.
@@ -244,49 +244,16 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
     gyro.setAttribute('aria-pressed', String(gyroscope.isEnabled()));
   };
 
-  const filters = document.getElementById('filters');
-  const filtersHead = document.getElementById('filtersHead');
-  const filtersBody = document.getElementById('filtersBody');
-  const filterTitle = filtersHead.querySelector('span');
-  const count = document.getElementById('count');
-  const desktopTitle = filterTitle.textContent;
-  let desktopExpanded = true;
-  function updateFilterTitle() {
-    filterTitle.textContent = mobile.matches
-      ? (filtersBody.hidden ? 'Abrir filtro' : 'Cerrar filtro')
-      : desktopTitle;
-  }
-  function expandFilter(open) {
-    filtersHead.setAttribute('aria-expanded', String(open));
-    filtersBody.hidden = !open;
-  }
-  new MutationObserver(updateFilterTitle).observe(filtersBody, { attributes: true, attributeFilter: ['hidden'] });
-  new MutationObserver(() => {
-    if (mobile.matches && filters.hidden) expandFilter(false);
-  }).observe(filters, { attributes: true, attributeFilter: ['hidden'] });
   function layout() {
-    if (mobile.matches) {
-      if (stage.hasAttribute('data-vista-ampliada')) ampliarPestana(false);
-      filtersBody.prepend(count);
-      expandFilter(false);
-    } else {
-      if (count.parentElement === filtersBody) {
-        filtersHead.insertBefore(count, filtersHead.querySelector('svg'));
-        expandFilter(desktopExpanded);
-      }
-    }
+    if (mobile.matches && stage.hasAttribute('data-vista-ampliada')) ampliarPestana(false);
     hint.textContent = 'Girá hasta que encaje la flecha. Tocala para avanzar.';
-    updateFilterTitle();
     updateGyro();
     syncFullscreen();
     setClean(stage.classList.contains('clean'));
     matchDirection();
   }
   layout();
-  mobile.addEventListener('change', () => {
-    if (mobile.matches) desktopExpanded = !filtersBody.hidden;
-    layout();
-  });
+  mobile.addEventListener('change', layout);
   viewer.addEventListener('ready', () => {
     setTimeout(() => hint.classList.add('gone'), 3000);
   }, { once: true });

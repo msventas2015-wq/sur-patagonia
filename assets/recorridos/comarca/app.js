@@ -1,4 +1,4 @@
-import { instalarControlesMoviles } from './movil.mjs?v=11';
+import { instalarControlesMoviles, mobile } from './movil.mjs?v=12';
 import { instalarSatelites } from './satelites.mjs?v=2';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
@@ -7,7 +7,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=turismo-jardin-1')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=turismo-jardin-2')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
@@ -70,7 +70,7 @@ let photoRevision = 0;
 const assetRoot = '/assets/recorridos/comarca';
 // Las URLs canónicas pueden estar en la caché con la edición fotográfica anterior.
 const mediaVersions = { v23: 3, v24: 2, v30: 2 };
-const blueVersions = { ...mediaVersions, v18: 1, v24: 3, v26: 1, v27: 1, v28: 1, v30: 2 };
+const blueVersions = { ...mediaVersions, v18: 1, v24: 3, v26: 1, v27: 1, v28: 1, v30: 2, v35: 1 };
 const mediaUrl = (s, url, night = false) => {
   const version = (night ? blueVersions : mediaVersions)[s.id];
   return version ? url + '?v=' + version : url;
@@ -533,12 +533,6 @@ $('clear').onclick = () => {
   $('ops').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.op === '')));
   renderTypes(); closePop(true); buildMarkers();
 };
-$('filtersHead').onclick = () => {
-  const open = $('filtersHead').getAttribute('aria-expanded') !== 'true';
-  $('filtersHead').setAttribute('aria-expanded', String(open));
-  $('filtersBody').hidden = !open;
-};
-
 /* ================= Fichas (al pasar el mouse o al tocar) ================= */
 const LOGO = '<img class="brand" src="/logohorizontal.webp" alt="Sur Patagonian">';
 const opName = { venta: 'Venta', alquiler: 'Alquiler', temporario: 'Temporario' };
@@ -847,30 +841,62 @@ function abrirLugar(nombre) {
   const p = D.places.find(lugar => lugar.name === nombre);
   if (!p || busy) return;
   if (!lens.paisaje) toggleLens('paisaje', true);
-  mostrarPanelTurismo(false);
+  cerrarTurismo();
   closeDest();
   moveTo(estacionParaLugar(p), p);
 }
-function mostrarPanelTurismo(abierto) {
-  $('turismoPanel').hidden = !abierto;
-  $('turismoHead').setAttribute('aria-expanded', String(abierto));
+// Las lentes pueden convivir sobre la foto. Sus filtros comparten una cabecera
+// y un solo cuerpo para que abrir uno no mueva ni tape al otro.
+const paneles = {
+  propiedades: { head: $('filtersHead'), body: $('propertyFilters'), nombre: 'Propiedades' },
+  paisaje: { head: $('turismoHead'), body: $('turismoPanel'), nombre: 'Turismo' },
+};
+let panelAbierto = null;
+function mostrarPanel(panel) {
+  const doble = lens.propiedades && lens.paisaje;
+  const cambiar = panel !== panelAbierto;
+  panelAbierto = panel;
+  $('filters').hidden = !lens.propiedades && !lens.paisaje;
+  $('filtersBody').hidden = !panel;
+  for (const [clave, { head, body, nombre }] of Object.entries(paneles)) {
+    const abierto = panel === clave;
+    const accion = abierto ? 'Cerrar filtro' : 'Abrir filtro';
+    head.hidden = !lens[clave];
+    body.hidden = !abierto;
+    head.setAttribute('aria-expanded', String(abierto));
+    head.setAttribute('aria-label', accion + ' de ' + nombre);
+    head.querySelector('span').textContent = mobile.matches && !doble ? accion : nombre;
+  }
+  const count = $('count');
+  if (mobile.matches || doble) {
+    if (count.parentElement !== $('propertyFilters')) $('propertyFilters').prepend(count);
+  } else if (count.parentElement !== $('filtersHead')) {
+    $('filtersHead').insertBefore(count, $('filtersHead').querySelector('svg'));
+  }
+  if (cambiar) $('filtersBody').scrollTop = 0;
 }
+function cerrarTurismo() {
+  if (panelAbierto === 'paisaje') mostrarPanel(null);
+}
+for (const [clave, { head }] of Object.entries(paneles)) {
+  head.onclick = () => {
+    closeDest();
+    closePop(true);
+    mostrarPanel(panelAbierto === clave ? null : clave);
+  };
+}
+mobile.addEventListener('change', () => {
+  mostrarPanel(mobile.matches ? null : panelAbierto || (lens.propiedades ? 'propiedades' : null));
+});
 const lugaresOrdenados = [...D.places].sort((a, b) => a.name.localeCompare(b.name, 'es'));
 for (const p of lugaresOrdenados) {
   const fila = document.createElement('button');
   fila.type = 'button';
-  fila.className = 'turismo-lugar';
+  fila.className = 'trow turismo-lugar';
   fila.innerHTML = `${svg(p.kind)}<span>${esc(p.name)}</span><span aria-hidden="true">›</span>`;
   fila.addEventListener('click', () => abrirLugar(p.name));
   $(p.kind === 'lodging' ? 'alojamientos' : 'intereses').append(fila);
 }
-$('turismoHead').hidden = !lens.paisaje;
-$('turismoHead').onclick = () => {
-  closeDest();
-  closePop(true);
-  mostrarPanelTurismo($('turismoPanel').hidden);
-};
-
 function renderDest() {
   const st = stations.map(s => ({ s, d: distance(current.ll, s.ll) })).sort((a, b) => a.d - b.d);
   const pl = D.places.map(p => ({ p, d: distance(current.ll, p.ll) })).sort((a, b) => a.d - b.d);
@@ -886,20 +912,20 @@ function renderDest() {
   $('destList').querySelectorAll('[data-st]').forEach(b => b.onclick = () => moveTo(byId[b.dataset.st]));
   $('destList').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => abrirLugar(b.dataset.pl));
 }
-function openDest() { mostrarPanelTurismo(false); renderDest(); $('dest').hidden = false; $('destBtn').setAttribute('aria-expanded', 'true'); closePop(true); }
+function openDest() { cerrarTurismo(); renderDest(); $('dest').hidden = false; $('destBtn').setAttribute('aria-expanded', 'true'); closePop(true); }
 function closeDest() { $('dest').hidden = true; $('destBtn').setAttribute('aria-expanded', 'false'); }
 $('destBtn').onclick = () => $('dest').hidden ? openDest() : closeDest();
 $('destClose').onclick = closeDest;
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('turismoPanel').hidden) $('turismoHead').focus(); mostrarPanelTurismo(false); closeDest(); closePop(true); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('turismoPanel').hidden) $('turismoHead').focus(); cerrarTurismo(); closeDest(); closePop(true); } });
 
 /* ================= Lentes ================= */
 function toggleLens(k, on = !lens[k]) {
   lens[k] = on;
   document.querySelector(`[data-lens="${k}"]`).setAttribute('aria-pressed', String(on));
-  $('filters').hidden = !lens.propiedades;
   document.body.classList.toggle('props', lens.propiedades);
-  $('turismoHead').hidden = !lens.paisaje;
-  mostrarPanelTurismo(k === 'paisaje' && on);
+  if (on) mostrarPanel(k === 'propiedades' && mobile.matches ? null : k);
+  else if (panelAbierto === k) mostrarPanel(lens.propiedades && !mobile.matches ? 'propiedades' : null);
+  else mostrarPanel(panelAbierto);
   closePop(true); buildMarkers(); saveUrl();
 }
 officeButton.addEventListener('click', () => {
@@ -912,8 +938,8 @@ officeButton.addEventListener('click', () => {
 
 document.querySelectorAll('.lens').forEach(b => b.onclick = () => toggleLens(b.dataset.lens));
 document.querySelector('[data-lens="paisaje"]').setAttribute('aria-pressed', String(lens.paisaje));
-if (lens.propiedades) { document.querySelector('[data-lens="propiedades"]').setAttribute('aria-pressed', 'true'); $('filters').hidden = false; document.body.classList.add('props'); }
-if (isTouch()) { $('filtersHead').setAttribute('aria-expanded', 'false'); $('filtersBody').hidden = true; }
+if (lens.propiedades) { document.querySelector('[data-lens="propiedades"]').setAttribute('aria-pressed', 'true'); document.body.classList.add('props'); }
+mostrarPanel(lens.propiedades && !mobile.matches ? 'propiedades' : null);
 renderTypes();
 
 /* ================= Hora azul ================= */
