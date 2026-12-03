@@ -1,4 +1,4 @@
-import { instalarControlesMoviles } from './movil.mjs?v=8';
+import { instalarControlesMoviles } from './movil.mjs?v=11';
 import { instalarSatelites } from './satelites.mjs?v=2';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
@@ -7,7 +7,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=el-hoyo-20261130')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=turismo-jardin-1')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
@@ -36,6 +36,7 @@ const stations = D.stations.map(s => ({
   asl: s.asl ?? (s.id === 'v19' ? s.ground + s.h : s.h + DATUM),
 }));
 const byId = Object.fromEntries(stations.map(s => [s.id, s]));
+const paradasDeLugar = new Set(D.places.map(p => p.stationId).filter(Boolean));
 const q = new URLSearchParams(location.search);
 // Variantes para comparar en el ensayo local, sobre la misma panorámica.
 const cartelesLejanos = {
@@ -74,9 +75,10 @@ const mediaUrl = (s, url, night = false) => {
   const version = (night ? blueVersions : mediaVersions)[s.id];
   return version ? url + '?v=' + version : url;
 };
-const fastOf = s => mediaUrl(s, blue ? `${assetRoot}/media-2k-azul/${s.id}.jpg` : s.imgFast, blue);
-const midOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-4k.webp` : s.img, blue);
-const hiOf = s => mediaUrl(s, blue ? `${assetRoot}/cielo-web/${s.id}-hora-azul-8k.webp` : s.imgHi, blue);
+const enHoraAzul = s => blue && s.horaAzul !== false;
+const fastOf = s => mediaUrl(s, enHoraAzul(s) ? `${assetRoot}/media-2k-azul/${s.id}.jpg` : s.imgFast, enHoraAzul(s));
+const midOf = s => mediaUrl(s, enHoraAzul(s) ? `${assetRoot}/cielo-web/${s.id}-hora-azul-4k.webp` : s.img, enHoraAzul(s));
+const hiOf = s => mediaUrl(s, enHoraAzul(s) ? `${assetRoot}/cielo-web/${s.id}-hora-azul-8k.webp` : s.imgHi, enHoraAzul(s));
 
 /* Propiedades: una dirección con varias unidades es un edificio */
 let sites = [];
@@ -132,8 +134,8 @@ const viewer = new Viewer({
   container: 'pano',
   panorama: fastOf(current),   // abre al instante en 2k y pasa a la foto nítida al terminar de cargar
   sphereCorrection: correction(current),
-  defaultYaw: (q.has('y') ? +q.get('y') : 150) * RAD,
-  defaultPitch: (q.has('p') ? +q.get('p') : -10) * RAD,
+  defaultYaw: (q.has('y') ? +q.get('y') : current.entrada?.yaw ?? 150) * RAD,
+  defaultPitch: (q.has('p') ? +q.get('p') : current.entrada?.pitch ?? -10) * RAD,
   defaultZoomLvl: q.has('z') ? +q.get('z') : 0,   // arranca abierto: el zoom lo decide la persona
   minFov: 25, maxFov: 90,
   navbar: false, loadingTxt: '', mousewheelCtrlKey: false, moveInertia: true,
@@ -267,6 +269,7 @@ touchPointer.addEventListener('change', scheduleCenterHighlight);
 
 /* ================= Iconos ================= */
 const ICON = {
+  lodging: '<path d="M3 19V9m18 10v-5H3m2-4V6h14v4M3 14v-4h18v4M7 10V8h4v2m2 0V8h4v2"/>',
   lake: '<path d="M3 14c2 0 2-1.5 4-1.5S9 14 11 14s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 2-1.5M3 18c2 0 2-1.5 4-1.5S9 18 11 18s2-1.5 4-1.5 2 1.5 4 1.5"/><path d="M8 10l3-5 3 5"/>',
   river: '<path d="M7 3c4 3-2 6 2 9s-2 6 2 9M13 3c4 3-2 6 2 9s-2 6 2 9"/>',
   hut: '<path d="M3 20h18M5 20V11l7-6 7 6v9"/><path d="M10 20v-5h4v5"/>',
@@ -276,7 +279,7 @@ const ICON = {
   park: '<path d="M12 3l-5 8h3l-4 6h12l-4-6h3z"/><path d="M12 17v4"/>',
   building: '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M11 21v-3h2v3"/>',
 };
-const KIND = { lake: 'Lago', river: 'Río', hut: 'Refugio', waterfall: 'Cascada', walk: 'Paseo', ski: 'Centro de esquí', park: 'Parque Nacional' };
+const KIND = { lodging: 'Alojamiento', lake: 'Lago', river: 'Río', hut: 'Refugio', waterfall: 'Cascada', walk: 'Paseo', ski: 'Centro de esquí', park: 'Parque Nacional' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ================= Marcadores ================= */
@@ -394,19 +397,21 @@ function buildMarkers() {
 
   // 3. Paisaje: lugares turísticos con nombre y cerros sobre el horizonte
   if (lens.paisaje) {
-    const near = D.places.map(p => ({ p, ...aim(p.ll, p.ele) })).filter(x => x.d > 300 && x.d < 32000).sort((a, b) => a.d - b.d);
+    const near = D.places.map(p => ({ p, ...aim(p.ll, p.ele) }))
+      .filter(({p, d}) => p.kind === 'lodging' ? p.city === current.locality && d < 16000 : d > 300 && d < 16000)
+      .sort((a, b) => Number(b.p.kind === 'lodging') - Number(a.p.kind === 'lodging') || a.d - b.d);
     // Indicador sutil: ícono de línea, nombre y distancia, tallo fino y rombito en el lugar.
     // Si el nombre no entra sin pisar otro, no se dibuja (nada de íconos sueltos).
     for (const x of near) {
-      if (x.d > 16000) continue;
+      const alojamiento = x.p.kind === 'lodging';
       const w = 30 + Math.max(textPx(x.p.name, 12), textPx('a 10,5 km', 10));
       const pb = box(x.yaw + (w / 2 - 8) / pxPerDeg(), x.pitch + (26 + 18) / pxPerDeg() * RAD, w, 36);
-      if (hits(pb)) continue;
+      if (!alojamiento && hits(pb)) continue;
       occupy(x.yaw, x.pitch, pb);
       list.push({
         id: 'pl-' + x.p.name, position: { yaw: x.yaw * RAD, pitch: x.pitch }, anchor: 'bottom left', zIndex: 15,
-        html: `<div class="poi" tabindex="0" role="button" aria-label="${esc(x.p.name)}, ${KIND[x.p.kind] || 'lugar'} a ${km(x.d)}">
-          <div class="poi-t">${svg(x.p.kind)}<span>${esc(x.p.name)}<small>a ${km(x.d)}</small></span></div>
+        html: `<div class="poi${alojamiento ? ' alojamiento-pin' : ''}" tabindex="0" role="button" aria-label="${esc(x.p.name)}, ${KIND[x.p.kind] || 'lugar'} a ${km(x.d)}">
+          <div class="poi-t">${svg(x.p.kind)}<span>${alojamiento ? '<small>Alojamiento</small>' : ''}${esc(x.p.name)}${alojamiento ? '' : '<small>a ' + km(x.d) + '</small>'}</span></div>
           ${markerAnchor(26)}</div>`,
         data: { kind: 'place', name: x.p.name },
       });
@@ -593,16 +598,23 @@ function officeCard() {
 }
 function placeCard(p) {
   const a = aim(p.ll, p.ele);
-  const best = stations.map(s => ({ s, d: distance(s.ll, p.ll) })).sort((x, y) => x.d - y.d)[0];
-  const maps = `https://www.google.com/maps/dir/?api=1&destination=${p.ll[1]},${p.ll[0]}`;
+  const best = estacionParaLugar(p);
+  const maps = new URLSearchParams({api: '1', query: p.googlePlaceId ? p.name : `${p.ll[1]},${p.ll[0]}`});
+  if (p.googlePlaceId) maps.set('query_place_id', p.googlePlaceId);
+  const esAlojamiento = p.kind === 'lodging';
+  const enlaces = esAlojamiento ? [
+    [p.instagramUrl, 'Ver en Instagram'],
+    [p.websiteUrl, 'Visitar la web'],
+  ].filter(([url]) => url?.startsWith('https://')) : [];
   return `
     <div class="bd">
       <div class="phead"><span class="ic">${svg(p.kind)}</span><span class="meta">${KIND[p.kind] || 'Lugar'}</span><button class="x" data-close aria-label="Cerrar">×</button></div>
       <h3>${esc(p.name)}</h3>
-      <div class="facts">A ${km(a.d)} de esta vista · ${p.ele.toLocaleString('es-AR')} m de altura</div>
-      <div class="row">
-        <a class="go" href="${maps}" target="_blank" rel="noopener">Cómo llegar ↗</a>
-        ${best.s !== current ? `<button class="go" data-goto="${best.s.id}" data-look="${esc(p.name)}">Ver de más cerca</button>` : ''}
+      <div class="facts">${p.stationId === current.id ? 'Estás en el jardín' : 'A ' + km(a.d) + ' de esta vista'}${p.address ? ' · ' + esc(p.address) + ', ' + esc(p.city) : ' · ' + p.ele.toLocaleString('es-AR') + ' m de altura'}</div>
+      <div class="${esAlojamiento ? 'alojamiento-enlaces' : 'row'}">
+        <a class="go" href="https://www.google.com/maps/search/?${esc(maps)}" target="_blank" rel="noopener noreferrer">${p.googlePlaceId ? 'Ver en Google Maps' : 'Ver ubicación en Maps'} ↗</a>
+        ${enlaces.map(([url, texto]) => `<a class="go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${texto} <span aria-hidden="true">↗</span></a>`).join('')}
+        ${p.stationId === best.id ? `<button class="go" data-goto="${best.id}">Ver el exterior en 360°</button>` : best !== current ? `<button class="go" data-goto="${best.id}" data-look="${esc(p.name)}">Ver de más cerca</button>` : ''}
       </div>
       <div class="foot">${LOGO}</div>
     </div>`;
@@ -705,10 +717,19 @@ function prefetchNear() {
   stations.filter(s => s !== current).sort((a, b) => distance(current.ll, a.ll) - distance(current.ll, b.ll)).slice(0, 4).forEach(prefetch);
 }
 
+// Un exterior con encuadre propio abre mirando a la fachada desde el jardín.
+function encuadreExterior(s) {
+  return { yaw: s.entrada.yaw * RAD, pitch: s.entrada.pitch * RAD };
+}
+
 async function moveTo(target, lookAt, volver = false) {
   const regreso = volver ? visitas.at(-1) : null;
   if (busy || !target || (volver && regreso?.estacion !== target)) return;
-  if (target === current) { if (lookAt) faceTo(lookAt); return; }
+  if (target === current) {
+    if (lookAt) faceTo(lookAt);
+    else if (target.entrada) viewer.animate({ ...encuadreExterior(target), speed: 400 });
+    return;
+  }
   busy = true; ++photoRevision; clearTimeout(upgradeTimer); closePop(true); closeDest(); firstGesture();
   const stage = $('stage');
   const d = Math.max(1, distance(current.ll, target.ll));
@@ -729,7 +750,7 @@ async function moveTo(target, lookAt, volver = false) {
     const arrivalYaw = lookAt ? bearing(target.ll, lookAt.ll) : course;
     const cargada = await viewer.setPanorama(fastOf(target), {
       sphereCorrection: correction(target),
-      position: regreso?.posicion ?? { yaw: arrivalYaw * RAD, pitch: -8 * RAD },
+      position: regreso?.posicion ?? (target.entrada ? encuadreExterior(target) : { yaw: arrivalYaw * RAD, pitch: -8 * RAD }),
       zoom: regreso?.zoom ?? 30,
       transition: { speed: 320, rotation: false, effect: 'fade' },
       showLoader: false,
@@ -740,6 +761,7 @@ async function moveTo(target, lookAt, volver = false) {
     mark('fundido');
     const cambiaLocalidad = current.locality !== target.locality;
     current = target;
+    paintBlue();
     if (cambiaLocalidad) filter.city = '';
     actualizarLocalidades();
     renderTypes();
@@ -755,7 +777,9 @@ async function moveTo(target, lookAt, volver = false) {
   }
 }
 function faceTo(place) {
-  viewer.animate({ yaw: bearing(current.ll, place.ll) * RAD, pitch: aim(place.ll, place.ele).pitch, speed: 500 }).then(() => openPlaceAfterMove(place));
+  const vista = place.stationId === current.id && current.entrada ? encuadreExterior(current)
+    : { yaw: bearing(current.ll, place.ll) * RAD, pitch: aim(place.ll, place.ele).pitch };
+  viewer.animate({ ...vista, speed: 500 }).then(() => openPlaceAfterMove(place));
 }
 function openPlaceAfterMove(place) {
   const m = markers.getMarkers?.().find(x => x.id === 'pl-' + place.name);
@@ -774,7 +798,7 @@ async function upgrade(s) {
   const revision = photoRevision;
   clearTimeout(upgradeTimer);
   await swapTo(s, midOf(s));
-  if (HI && revision === photoRevision && current === s && !busy) upgradeTimer = setTimeout(() => swapTo(s, hiOf(s)), 2500);
+  if (HI && s.imgHi && revision === photoRevision && current === s && !busy) upgradeTimer = setTimeout(() => swapTo(s, hiOf(s)), 2500);
 }
 
 /* ================= Lugar actual ================= */
@@ -814,6 +838,39 @@ function firstGesture() { $('hint').classList.add('gone'); }
 ['pointerdown', 'wheel', 'keydown'].forEach(e => window.addEventListener(e, firstGesture, { once: true }));
 
 /* ================= Destinos ================= */
+function estacionParaLugar(p) {
+  if (p.stationId && byId[p.stationId]) return byId[p.stationId];
+  const candidatas = stations.filter(s => !paradasDeLugar.has(s.id) && (p.kind !== 'lodging' || s.locality === p.city));
+  return candidatas.reduce((best, s) => distance(s.ll, p.ll) < distance(best.ll, p.ll) ? s : best);
+}
+function abrirLugar(nombre) {
+  const p = D.places.find(lugar => lugar.name === nombre);
+  if (!p || busy) return;
+  if (!lens.paisaje) toggleLens('paisaje', true);
+  mostrarPanelTurismo(false);
+  closeDest();
+  moveTo(estacionParaLugar(p), p);
+}
+function mostrarPanelTurismo(abierto) {
+  $('turismoPanel').hidden = !abierto;
+  $('turismoHead').setAttribute('aria-expanded', String(abierto));
+}
+const lugaresOrdenados = [...D.places].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+for (const p of lugaresOrdenados) {
+  const fila = document.createElement('button');
+  fila.type = 'button';
+  fila.className = 'turismo-lugar';
+  fila.innerHTML = `${svg(p.kind)}<span>${esc(p.name)}</span><span aria-hidden="true">›</span>`;
+  fila.addEventListener('click', () => abrirLugar(p.name));
+  $(p.kind === 'lodging' ? 'alojamientos' : 'intereses').append(fila);
+}
+$('turismoHead').hidden = !lens.paisaje;
+$('turismoHead').onclick = () => {
+  closeDest();
+  closePop(true);
+  mostrarPanelTurismo($('turismoPanel').hidden);
+};
+
 function renderDest() {
   const st = stations.map(s => ({ s, d: distance(current.ll, s.ll) })).sort((a, b) => a.d - b.d);
   const pl = D.places.map(p => ({ p, d: distance(current.ll, p.ll) })).sort((a, b) => a.d - b.d);
@@ -827,18 +884,13 @@ function renderDest() {
       <span><b>${esc(s.name)}</b><small>${esc(s.kind)}</small></span>
       <span class="km">${s === current ? 'Estás acá' : km(d)}</span></button>`).join('')}`;
   $('destList').querySelectorAll('[data-st]').forEach(b => b.onclick = () => moveTo(byId[b.dataset.st]));
-  $('destList').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => {
-    const p = D.places.find(x => x.name === b.dataset.pl);
-    const best = stations.map(s => ({ s, d: distance(s.ll, p.ll) })).sort((x, y) => x.d - y.d)[0].s;
-    if (!lens.paisaje) toggleLens('paisaje', true);
-    closeDest(); moveTo(best, p);
-  });
+  $('destList').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => abrirLugar(b.dataset.pl));
 }
-function openDest() { renderDest(); $('dest').hidden = false; $('destBtn').setAttribute('aria-expanded', 'true'); closePop(true); }
+function openDest() { mostrarPanelTurismo(false); renderDest(); $('dest').hidden = false; $('destBtn').setAttribute('aria-expanded', 'true'); closePop(true); }
 function closeDest() { $('dest').hidden = true; $('destBtn').setAttribute('aria-expanded', 'false'); }
 $('destBtn').onclick = () => $('dest').hidden ? openDest() : closeDest();
 $('destClose').onclick = closeDest;
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDest(); closePop(true); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('turismoPanel').hidden) $('turismoHead').focus(); mostrarPanelTurismo(false); closeDest(); closePop(true); } });
 
 /* ================= Lentes ================= */
 function toggleLens(k, on = !lens[k]) {
@@ -846,6 +898,8 @@ function toggleLens(k, on = !lens[k]) {
   document.querySelector(`[data-lens="${k}"]`).setAttribute('aria-pressed', String(on));
   $('filters').hidden = !lens.propiedades;
   document.body.classList.toggle('props', lens.propiedades);
+  $('turismoHead').hidden = !lens.paisaje;
+  mostrarPanelTurismo(k === 'paisaje' && on);
   closePop(true); buildMarkers(); saveUrl();
 }
 officeButton.addEventListener('click', () => {
@@ -864,9 +918,11 @@ renderTypes();
 
 /* ================= Hora azul ================= */
 function paintBlue() {
-  document.body.classList.toggle('blue', blue);
-  $('blueBtn').setAttribute('aria-pressed', String(blue));
-  $('blueBtn').textContent = blue ? 'Original' : 'Hora azul';
+  const activa = enHoraAzul(current);
+  document.body.classList.toggle('blue', activa);
+  $('blueBtn').hidden = current.horaAzul === false;
+  $('blueBtn').setAttribute('aria-pressed', String(activa));
+  $('blueBtn').querySelector('span').textContent = activa ? 'Original' : 'Hora azul';
 }
 $('blueBtn').onclick = async () => {
   if (busy) return;

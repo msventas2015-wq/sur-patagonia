@@ -1,9 +1,30 @@
+const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
+
+// La botonera móvil ya está en el HTML. Distribuir los controles de escritorio
+// al leer la página, independientemente de la descarga del visor y la panorámica.
+function ubicarControles() {
+  const tools = document.querySelector('.view-tools');
+  const gyro = document.getElementById('gyroBtn');
+  const blue = document.getElementById('blueBtn');
+  const clean = document.getElementById('cleanBtn');
+  const office = document.getElementById('officeBtn');
+  const instagram = document.getElementById('turismoInstagram');
+  if (mobile.matches) {
+    tools.append(gyro, blue, clean, office, instagram);
+  } else {
+    document.querySelector('.top-right').append(blue);
+    document.querySelector('.dock').append(gyro);
+    gyro.hidden = gyro.disabled;
+    document.getElementById('destBtn').after(office, instagram, clean);
+  }
+}
+ubicarControles();
+mobile.addEventListener('change', ubicarControles);
+
 export function instalarControlesMoviles({ viewer, markers, stations, moveTo, current, estacionAnterior, gyroscope = viewer.getPlugin('gyroscope') }) {
-  const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
   const hint = document.getElementById('hint');
   const stage = document.getElementById('stage');
   const cleanButton = document.getElementById('cleanBtn');
-  const officeButton = document.getElementById('officeBtn');
   const fullscreenButton = document.getElementById('fullscreenBtn');
   const fullscreenNotice = document.getElementById('fullscreenAviso');
   const enVentana = window.frameElement?.dataset.apertura === 'ventana';
@@ -198,11 +219,7 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
     }
   });
 
-  const blue = document.getElementById('blueBtn');
   const gyro = document.getElementById('gyroBtn');
-  const tools = stage.querySelector('.view-tools');
-  const desktopBlue = blue.parentElement;
-  const desktopGyro = gyro.parentElement;
   const touchPointer = matchMedia('(pointer: coarse)');
   const gyroLabel = gyro.getAttribute('aria-label');
   let hasSensor = false;
@@ -250,18 +267,13 @@ export function instalarControlesMoviles({ viewer, markers, stations, moveTo, cu
   function layout() {
     if (mobile.matches) {
       if (stage.hasAttribute('data-vista-ampliada')) ampliarPestana(false);
-      tools.prepend(gyro, blue);
-      tools.append(cleanButton, officeButton);
       filtersBody.prepend(count);
       expandFilter(false);
     } else {
-      desktopBlue.append(blue);
-      desktopGyro.append(gyro);
       if (count.parentElement === filtersBody) {
         filtersHead.insertBefore(count, filtersHead.querySelector('svg'));
         expandFilter(desktopExpanded);
       }
-      document.getElementById('destBtn').after(officeButton, cleanButton);
     }
     hint.textContent = 'Girá hasta que encaje la flecha. Tocala para avanzar.';
     updateFilterTitle();

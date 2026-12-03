@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
+  <link rel="stylesheet" href="/css/tour-inmersivo.css?v=1" />
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
   <style>
     :root {
@@ -813,6 +814,8 @@ html:not(#_):not(#__):not(#___) body .admin-main :is(.escena-card){-webkit-backd
 
 <script type="module">
 import { supabase } from '../js/config.js'
+import { crearTourInmersivo } from '../js/tour-inmersivo.mjs?v=1'
+import { panoramaParaFicha } from '../js/panoramas-villa-turismo.mjs'
 
 // ─────────────────────────────────────────
 //  Auth
@@ -1030,7 +1033,7 @@ function iniciarViewer(escena) {
 
   _viewer = pannellum.viewer('tourViewer', {
     type: 'equirectangular',
-    panorama: escena.imagen_url,
+    panorama: panoramaParaFicha(_propId, escena.imagen_url),
     autoLoad: true,
     compass: false,
     showZoomCtrl: true,
@@ -1351,37 +1354,7 @@ function abrirPreview() {
 
   if (_previewViewer) { try { _previewViewer.destroy() } catch(e){} _previewViewer = null }
 
-  // Construir config multi-escena de Pannellum
-  const primeraEscena = _escenas[0]
-  const scenes = {}
-
-  _escenas.forEach(escena => {
-    scenes[escena.id] = {
-      type: 'equirectangular',
-      panorama: escena.imagen_url,
-      title: escena.nombre,
-      hotSpots: (escena.hotspots || []).map(hs => ({
-        pitch: hs.pitch,
-        yaw:   hs.yaw,
-        type:  'scene',
-        text:  hs.etiqueta || '→',
-        sceneId: hs.destino_id
-      }))
-    }
-  })
-
-  _previewViewer = pannellum.viewer('previewViewer', {
-    default: {
-      firstScene: primeraEscena.id,
-      sceneFadeDuration: 1000,
-      autoLoad: true,
-      compass: false,
-      showZoomCtrl: true,
-      showFullscreenCtrl: false,
-      hfov: 100
-    },
-    scenes
-  })
+  _previewViewer = crearTourInmersivo($('previewViewer'), _escenas, _propId, { pantallaCompleta: false })
 }
 
 function cerrarPreview() {

@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
+  <link rel="stylesheet" href="/css/tour-inmersivo.css?v=1" />
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
   <style>
     /* ── Protección de imágenes ── */
@@ -679,6 +680,8 @@ fbq('track','PageView');
 
 <script type="module">
 import { supabase, getRef, enviarContactoSeguro } from './js/config.js'
+import { crearTourInmersivo } from './js/tour-inmersivo.mjs?v=1'
+import { panoramaParaFicha, alMostrarVisor } from './js/panoramas-villa-turismo.mjs'
 
 // ── Tipografías desde site_config ────────────────────────────
 supabase.from('site_config').select('key, value')
@@ -979,70 +982,28 @@ function initForm(formId, alertaId, propId, tituloPropiedad) {
 // ── Foto 360° — panorama única (campo tour_360, exterior/entorno) ──
 function initFoto360(bloqueId, viewerId, p) {
   if (!p.tour_360) return
-  document.getElementById(bloqueId).style.display = 'block'
-  pannellum.viewer(viewerId, {
+  alMostrarVisor(p.id, bloqueId, false, () => pannellum.viewer(viewerId, {
     type: 'equirectangular',
-    panorama: p.tour_360,
+    panorama: panoramaParaFicha(p.id, p.tour_360),
     autoLoad: true,
     compass: false,
     showZoomCtrl: true,
     showFullscreenCtrl: true,
     hfov: 100
-  })
+  }))
 }
 
 // ── Tour 360° interior — multi-escena ──
 function initTour360(bloqueId, viewerId, p) {
   const escenas = p._escenas || []
   if (escenas.length === 0 || !p.tour_publicado) return
+  alMostrarVisor(p.id, bloqueId, location.hash === '#tour-interior', () => montarTour360(viewerId, p, escenas))
+}
 
-  document.getElementById(bloqueId).style.display = 'block'
+function montarTour360(viewerId, p, escenas) {
   if (typeof gtag !== 'undefined') gtag('event', 'tour_360_start', { property_id: p.id, property_name: p.titulo || '' })
 
-  if (escenas.length === 1) {
-    pannellum.viewer(viewerId, {
-      type: 'equirectangular',
-      panorama: escenas[0].imagen_url,
-      autoLoad: true,
-      compass: false,
-      showZoomCtrl: true,
-      showFullscreenCtrl: true,
-      hfov: 100,
-      hotSpots: (escenas[0].hotspots || []).map(hs => ({
-        pitch: hs.pitch, yaw: hs.yaw, type: 'info', text: hs.etiqueta || '→'
-      }))
-    })
-    return
-  }
-
-  const scenes = {}
-  escenas.forEach(esc => {
-    scenes[esc.id] = {
-      type: 'equirectangular',
-      panorama: esc.imagen_url,
-      title: esc.nombre,
-      hotSpots: (esc.hotspots || []).map(hs => ({
-        pitch: hs.pitch,
-        yaw: hs.yaw,
-        type: 'scene',
-        text: hs.etiqueta || '→',
-        sceneId: hs.destino_id
-      }))
-    }
-  })
-
-  pannellum.viewer(viewerId, {
-    default: {
-      firstScene: escenas[0].id,
-      sceneFadeDuration: 1000,
-      autoLoad: true,
-      compass: false,
-      showZoomCtrl: true,
-      showFullscreenCtrl: true,
-      hfov: 100
-    },
-    scenes
-  })
+  crearTourInmersivo(document.getElementById(viewerId), escenas, p.id)
 }
 
 // Render ESTÁNDAR
