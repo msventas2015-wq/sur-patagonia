@@ -135,7 +135,16 @@ export function uploadTexture(gl, image) {
     gl.texParameteri(gl.TEXTURE_2D,param,gl.LINEAR);
   for (const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,image);
+  const max = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  let pixels = image;
+  if (Math.max(image.width, image.height) > max) {
+    const ratio = max / Math.max(image.width, image.height);
+    pixels = document.createElement('canvas');
+    pixels.width = Math.round(image.width * ratio);
+    pixels.height = Math.round(image.height * ratio);
+    pixels.getContext('2d').drawImage(image, 0, 0, pixels.width, pixels.height);
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,pixels);
   if (gl.getError()!==gl.NO_ERROR) {gl.deleteTexture(texture);throw Error('texture');}
   return texture;
 }
@@ -193,6 +202,7 @@ export function walkRenderer(gl, program, base, directory, redraw) {
     }
   }
   function detail(view) {
+    if (directory === true) return; // Interior con una panorámica, sin caras de detalle.
     const next = visibleFaces(view);
     if (next.join()===wanted.join()) return;
     wanted = next;
@@ -211,7 +221,7 @@ export function walkRenderer(gl, program, base, directory, redraw) {
     if (previous) gl.deleteTexture(previous);
     previous = null;
   }
-  function move(image, nextDirectory, from, to) {
+  function move(image, nextDirectory, from, to, pasoLocal) {
     // Preparar el destino antes de soltar ningún recurso de la estación visible.
     gl.activeTexture(gl.TEXTURE0);
     const next = uploadTexture(gl,image);
@@ -219,7 +229,7 @@ export function walkRenderer(gl, program, base, directory, redraw) {
     previous = base; base = next; directory = nextDirectory;
     resetFaces();
     bind(0,base); bind(1,previous);
-    const [east,north] = meters(from.point,to.point);
+    const [east,north] = pasoLocal ?? meters(from.point,to.point);
     gl.uniform3f(loc('offsetWorld'),east,to.height-from.height,north);
     gl.uniform1f(loc('oldHeight'),from.height); gl.uniform1f(loc('newHeight'),to.height);
     gl.uniformMatrix3fv(loc('localToWorld'),false,basis(to));

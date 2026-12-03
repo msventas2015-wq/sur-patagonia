@@ -1,4 +1,4 @@
-import {arrivalPose, walkRenderer, walkShader} from './recorrido-paseo.mjs?v=20261124-paseo';
+import {arrivalPose, walkRenderer, walkShader} from './recorrido-paseo.mjs?v=20261202-paseo';
 
 // Visor de medios propios. No registra visitas ni modifica la cámara del recorrido.
 export function openMediaViewer(items, {title = 'Imágenes del proyecto', onClose, start = 0, context = 'admin'} = {}) {
@@ -284,7 +284,7 @@ export function mountPanorama(stage, media, status, onView, sky, {focusOnReady=t
           const start=arrivalPose(media.pose,next.pose,{yaw,pitch,fov});
           const end=preserve ? start : {yaw:next.orientacion*Math.PI/180,pitch:next.pitch*Math.PI/180,fov:next.fov};
           const angle=Math.atan2(Math.sin(end.yaw-start.yaw),Math.cos(end.yaw-start.yaw));
-          walk.move(preview,next.paseo,media.pose,next.pose);
+          walk.move(preview,next.paseo,media.pose,next.pose,next.pasoLocal);
           media=next; onView=nextView; drag=null; pointers.clear(); pinch=0;
           stage.append(canvas,tools);
           setPanoramaState('ready','Arrastre o use las flechas para explorar los 360°.');
