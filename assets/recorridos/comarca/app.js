@@ -1,5 +1,5 @@
 import { instalarControlesMoviles, mobile } from './movil.mjs?v=12';
-import { instalarSatelites } from './satelites.mjs?v=5';
+import { instalarSatelites } from './satelites.mjs?v=6';
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
@@ -7,7 +7,7 @@ import { RADIO_CATALOGO, propiedadesPublicas, proyectosPublicos, normalizar, agr
 import { cargarRelieve, creditoRelieve } from './relieve.mjs';
 
 /* ================= Datos ================= */
-const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=altares-paso-1')).json();
+const D = await (await fetch('/assets/recorridos/comarca/datos.json?v=dique-las-plumas-1')).json();
 D.props = [];
 D.loteos = [];
 const RAD = Math.PI / 180, DEG = 180 / Math.PI, R = 6371008.8;
