@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'sur-patagonia-admin-';
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 
 // Los módulos del creador pueden cambiar sin que cambie la URL de sus imports.
 const MINIWEB_MODULES = new Set([
@@ -62,11 +62,17 @@ self.addEventListener('fetch', event => {
     url.hostname === 'surpatagonia.com.ar' ||
     url.hostname === 'www.surpatagonia.com.ar';
   if (!isTransitionHost && url.origin !== self.location.origin) return;
+  // Los documentos y los módulos del panel deben pertenecer al mismo despliegue.
+  if (/^\/(?:r\/|api\/|qr-bootstrap(?:\.html)?$|js\/qr-)/.test(url.pathname)) return;
+  if (url.origin === self.location.origin && /^\/(?:js|css)\//.test(url.pathname)) {
+    event.respondWith(fetch(req,{cache:'no-store'}));
+    return;
+  }
 
   // HTML del admin → siempre red primero
   if (url.pathname.startsWith('/admin/')) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req))
+      fetch(req).catch(() => caches.match(req,{cacheName:CACHE_NAME}))
     );
     return;
   }
@@ -74,7 +80,7 @@ self.addEventListener('fetch', event => {
   // CSS → siempre red primero (evita servir estilos viejos tras deploy)
   if (url.pathname.startsWith('/css/')) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req))
+      fetch(req).catch(() => caches.match(req,{cacheName:CACHE_NAME}))
     );
     return;
   }
@@ -88,13 +94,13 @@ self.addEventListener('fetch', event => {
         event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(req, copy)));
       }
       return response;
-    }).catch(async () => (await caches.match(req)) || Response.error()));
+    }).catch(async () => (await caches.match(req,{cacheName:CACHE_NAME})) || Response.error()));
     return;
   }
 
   // Recursos estáticos → cache first
   event.respondWith(
-    caches.match(req).then(cached => cached || fetch(req).then(res => {
+    caches.match(req,{cacheName:CACHE_NAME}).then(cached => cached || fetch(req).then(res => {
       if (res.ok) {
         const clone = res.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(req, clone));

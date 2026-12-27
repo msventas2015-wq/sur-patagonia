@@ -195,7 +195,7 @@ export function selectorLotLabel(row,{worldHeight=600,view=[0,0,843,600],width=1
 
 // Presentation only: IDs, inventory, geometry, consultation and media are supplied
 // by the existing miniweb. No database client, alternate inventory or GPS model.
-export function mountSelector(host,{project,config,lots,shapeFor,mapUrl,safeUrl,onSelect,onConsult,onTour,onPanoramas,onBrochure,mapHasPhoto=true,allowPins=true,initialPlanBounds}){
+export function mountSelector(host,{project,config,lots,shapeFor,mapUrl,safeUrl,onSelect,onConsult,onTour,onPanoramas,onBrochure,mapHasPhoto=true,allowPins=true,initialPlanBounds,cartera}){
  const states=salesZones(config).zonas.length?LOT_STATES:originalStates,ruleColors={disponible:'#3FA66A',vendido:'#f4f3ef'},stateOf=lot=>{const base=states[lot.estado]||states.sin;return section.dataset.estados==='regla'&&ruleColors[lot.estado]?{...base,color:ruleColors[lot.estado]}:base};
  const root=host.attachShadow({mode:'open'}),lifecycle=new AbortController(),{signal}=lifecycle;
  let resolveReady;const whenReady=new Promise(resolve=>{resolveReady=resolve});
@@ -233,6 +233,13 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
  let rasterExtent=null;
  function projectRows(cfg){
   const items=selectorZoneRows(lots,shapeFor,cfg,{allowPins});
+  // En el panel el resto del plano es sólo una referencia, fuera de la oferta y de los filtros.
+  if(cartera?.asignado)for(const row of items){
+   if(cartera.asignado(row.id))continue;
+   row.contextOnly=true;
+   row.unavailable=true;
+   if(row.lot.estado==='disponible')row.lot={...row.lot,estado:'no_a_la_venta'};
+  }
   rasterExtent=null;
   if(!mapHasPhoto||cfg.recorrido?.escena?.planoActivo!=='vectorial')return items;
   let left=0,top=0,right=1,bottom=1;
@@ -265,14 +272,37 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   }));
  }
  paintStateRule(config);
- let outlinedShape=null;
+ let outlinedShape=null,viewBeforePreview=null;
+ const pointerTag=document.createElement('div');pointerTag.setAttribute('aria-hidden','true');pointerTag.hidden=true;pointerTag.className='pointer-tag';if(cartera)section.append(pointerTag);
+ function positionTag(){
+  if(!outlinedShape)return;
+  const a=outlinedShape.getBoundingClientRect(),m=map.getBoundingClientRect(),s=section.getBoundingClientRect();
+  const tagWidth=pointerTag.offsetWidth||84;
+  pointerTag.style.left=(Math.max(m.left+tagWidth/2+4,Math.min(a.x+a.width/2,m.right-tagWidth/2-4))-s.left)+'px';
+  pointerTag.style.top=(a.top<m.top+46?a.bottom+7:a.top-38)-s.top+'px';
+ }
+
  function outlineFromRow(target){
-  const row=target?.closest?.('[data-select]');
-  const shape=section.dataset.estados==='regla' && row && list.contains(row) ? shapes.get(row.dataset.select) : null;
+  const row=target?.closest?.('[data-select]')||target?.closest?.('.neo-entry')?.querySelector('[data-select]');
+  const shape=(cartera||section.dataset.estados==='regla') && row && list.contains(row) ? shapes.get(row.dataset.select) : null;
   if(shape===outlinedShape)return;
   outlinedShape?.classList.remove('from-list');
   shape?.classList.add('from-list');
   outlinedShape=shape;
+  if(!cartera)return;
+  pointerTag.hidden=!shape;
+  section.classList.toggle('show-preview',!!shape&&shape.dataset.lotId!==selected);
+  if(!shape){
+   if(viewBeforePreview){view=viewBeforePreview;viewBeforePreview=null;setView()}
+   return;
+  }
+  pointerTag.textContent='Lote '+row.querySelector('.n').textContent;
+  const m=map.getBoundingClientRect(),a=shape.getBoundingClientRect();
+  if(ready&&m.width&&(a.x<m.left+6||a.right>m.right-6||a.top<m.top+6||a.bottom>m.bottom-6)){
+   if(!viewBeforePreview)viewBeforePreview=view.slice();
+   cancelAnimationFrame(frame);view=resetTarget();setView()
+  }
+  positionTag();
  }
  list.addEventListener('pointerover',event=>{if(event.pointerType!=='touch')outlineFromRow(event.target)},{signal});
  list.addEventListener('pointerleave',()=>outlineFromRow(list.getRootNode().activeElement),{signal});
@@ -284,7 +314,7 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
  hoverLabel.append(document.createElement('b'),document.createElement('span'));section.append(hoverLabel);
  function highlightFromShape(target){
   const id=target?.closest?.('.lot')?.dataset.lotId;
-  const row=id && section.dataset.estados==='regla' && !card.classList.contains('show') ? list.querySelector('[data-select="'+CSS.escape(id)+'"]') : null;
+  const row=id && (cartera||section.dataset.estados==='regla' && !card.classList.contains('show')) ? list.querySelector('[data-select="'+CSS.escape(id)+'"]') : null;
   if(row===highlightedRow)return;
   highlightedRow?.classList.remove('from-map');
   row?.classList.add('from-map');
@@ -393,7 +423,30 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   return [(bounds.left+bounds.right)/2-width*(area.left+area.right)/(2*rect.width),
    (bounds.top+bounds.bottom)/2-height*(area.top+area.bottom)/(2*rect.height),width,height];
  }
+ // El plano general de la cartera incluye las parcelas de referencia.
+ // La franja libre excluye la botonera y la lista cuando se superponen.
+ let portfolioView=null;
+ function portfolioOverview(){
+  if(!cartera?.asignado||!mapHasPhoto||fullPhoto()||wideEntry()||!rows.some(r=>r.contextOnly&&r.points))return null;
+  const rect=map.getBoundingClientRect(),bounds=rowBounds(rows,worldHeight);
+  if(!rect.width||!rect.height||!bounds)return null;
+  const side=q('.side').getBoundingClientRect(),zoom=q('.zoom').getBoundingClientRect(),head=q('.head').getBoundingClientRect();
+  const left=!compact()&&zoom.width?Math.max(12,zoom.right-rect.left+10):12;
+  const right=!compact()&&side.width&&side.left>rect.left?Math.min(rect.width,side.left-rect.left)-12:rect.width-12;
+  const top=head.height?Math.max(12,head.bottom-rect.top+10):12;
+  const bottom=compact()&&zoom.height?Math.min(rect.height,zoom.top-rect.top)-12:rect.height-12;
+  if(right<=left||bottom<=top)return null;
+  const scale=Math.max((bounds.right-bounds.left)/(right-left),(bounds.bottom-bounds.top)/(bottom-top),843/32/rect.width);
+  // Usar sólo la foto siempre que el parcelario entre en ella sin recortes.
+  function origin(lo,hi,start,end,screen,world){
+   const min=hi-end*scale,max=lo-start*scale,spare=world-screen*scale;
+   return Math.min(max,Math.max(min,spare<0?spare/2:Math.min(spare,Math.max(0,(min+max)/2))));
+  }
+  return [origin(bounds.left,bounds.right,left,right,rect.width,843),
+   origin(bounds.top,bounds.bottom,top,bottom,rect.height,worldHeight),rect.width*scale,rect.height*scale];
+ }
  function resetTarget(){
+  if(portfolioView&&!fullPhoto())return [...portfolioView];
   if(wideEntry()){
    const ratio=mapRatio(),bounds=rowBounds(rows,worldHeight);
    if(bounds){
@@ -425,6 +478,13 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   return [origin(photo.x,photo.width,width,target?.[0]),origin(photo.y,photo.height,height,target?.[1]),width,height];
  }
  const constrain=target=>{
+  if(portfolioView&&!fullPhoto()){
+   const [x,y,w,h]=portfolioView;
+   const width=Math.max(w/32,Math.min(w,target[2])),height=width/mapRatio();
+   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+   return [clamp(target[0],Math.min(0,x),Math.max(843,x+w)-width),
+    clamp(target[1],Math.min(0,y),Math.max(worldHeight,y+h)-height),width,height];
+  }
   if(sheetMode())return selectorConstrainView(target,{worldHeight,ratio:mapRatio()});
   if(fullPhoto())return photoFrame(target);
   if(!mobileZonePlan())return (limitToPhoto()?selectorConstrainView:selectorConstrainPlanView)(target,{worldHeight,ratio:mapRatio()});
@@ -435,8 +495,11 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   return [clamp(target[0],-width/2,843-width/2),clamp(target[1],-height,worldHeight),width,height];
  };
  const home=()=>{if(!limitToPhoto())return selectorPlanHome({worldHeight,ratio:mapRatio()});const [x0,y0,x1,y1]=boundsOf(rows);return selectorCoverView({worldHeight,ratio:mapRatio(),center:[(x0+x1)/2/843,(y0+y1)/2/worldHeight]})};
- const setView=()=>{view=constrain(view);map.setAttribute('viewBox',view.join(' '));map.toggleAttribute('data-pan',sheetMode()&&(fullscreen()||view[2]<initialWidth*.995));syncMapRings(map);paintZoneLabels();paintLotLabels()};
- const startView=()=>{if(fullPhoto()){cancelAnimationFrame(frame);box=photoFrame();view=[...box];initialWidth=view[2];setView();return}box=home();const rect=map.getBoundingClientRect(),bounds=!rasterExtent&&initialPlanBounds?.({width:rect.width,height:rect.height,imageWidth:photoWidth,imageHeight:worldHeight*photoWidth/843});view=mobileZonePlan()?resetTarget():desktopZonePlan()?constrain(resetTarget()):bounds?constrain(fit([{points:[[bounds.left,bounds.top],[bounds.right,bounds.bottom]]}])):[...box];initialWidth=view[2];setView()};
+ const setView=()=>{view=constrain(view);map.setAttribute('viewBox',view.join(' '));if(cartera&&outlinedShape)positionTag();map.toggleAttribute('data-pan',sheetMode()&&(fullscreen()||view[2]<initialWidth*.995));syncMapRings(map);paintZoneLabels();paintLotLabels()};
+ const startView=()=>{
+  portfolioView=portfolioOverview();
+  if(portfolioView){cancelAnimationFrame(frame);box=home();view=[...portfolioView];initialWidth=view[2];setView();return}
+  if(fullPhoto()){cancelAnimationFrame(frame);box=photoFrame();view=[...box];initialWidth=view[2];setView();return}box=home();const rect=map.getBoundingClientRect(),bounds=!rasterExtent&&initialPlanBounds?.({width:rect.width,height:rect.height,imageWidth:photoWidth,imageHeight:worldHeight*photoWidth/843});view=mobileZonePlan()?resetTarget():desktopZonePlan()?constrain(resetTarget()):bounds?constrain(fit([{points:[[bounds.left,bounds.top],[bounds.right,bounds.bottom]]}])):[...box];initialWidth=view[2];setView()};
  function fly(target){
   target=constrain(target);cancelAnimationFrame(frame);if(matchMedia('(prefers-reduced-motion: reduce)').matches){view=[...target];setView();return}
   const from=[...view],start=performance.now();const step=now=>{if(disposed)return;const t=Math.min(1,(now-start)/650),eased=1-(1-t)**4;view=from.map((v,i)=>v+(target[i]-v)*eased);setView();if(t<1)frame=requestAnimationFrame(step)};frame=requestAnimationFrame(step);
@@ -451,8 +514,8 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   fly(resetTarget());
  }
  function zoom(factor,anchor=[.5,.5]){
-  const max=fullPhoto()?photoFrame()[2]:mobileZonePlan()?initialWidth:(limitToPhoto()?selectorCoverView:selectorPlanHome)({worldHeight,ratio:mapRatio()})[2],w=Math.max(max/32,Math.min(max,view[2]*factor)),h=w/mapRatio();
-  if(mobileZonePlan()&&w===max&&factor>1){fly(resetTarget());return}
+  const max=fullPhoto()?photoFrame()[2]:(portfolioView||mobileZonePlan())?initialWidth:(limitToPhoto()?selectorCoverView:selectorPlanHome)({worldHeight,ratio:mapRatio()})[2],w=Math.max(max/32,Math.min(max,view[2]*factor)),h=w/mapRatio();
+  if((portfolioView||mobileZonePlan())&&w===max&&factor>1){fly(resetTarget());return}
   if(factor>1&&!sheetMode()){fly([843/2-w/2,worldHeight/2-h/2,w,h]);return}
   fly([view[0]+(view[2]-w)*anchor[0],view[1]+(view[3]-h)*anchor[1],w,h]);
  }
@@ -587,6 +650,7 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
  }
  function paintCard(){
   const row=comparison.length?null:byId.get(selected);card.hidden=!row;card.classList.toggle('show',!!row);if(!row){card.replaceChildren();return}
+  if(cartera)card.dataset.selectedId=row.id;
   const lot=row.lot,sale=stateOf(lot),tour=projectTourUrl(project,currentConfig,lot.id),external=safeUrl(currentConfig.lotes?.[lot.id]?.tour360),panoramas=mediaList(currentConfig,lot.id).some(m=>m.tipo==='panorama');
   const consult=selectorCanConsult(lot)?`<button type="button" class="btn go" data-action="consult"><span>${lot.avisoZonaProximamente?'Avisarme cuando salga a la venta':'Consultar este lote'}</span>${svgIcon('M4 12h16m-6-6 6 6-6 6')}</button>`:'<button type="button" class="btn go" disabled aria-disabled="true">Lote vendido</button>';
   card.innerHTML=`<div class="top"><div><h3>${escape(row.groupLabel||(row.block?'Manzana '+row.block:'Lote individual'))}</h3>${zoneTag(row)}<p class="big">Lote ${escape(row.label)}</p></div><span class="st" style="--c:${sale.color}"><i></i>${sale.text}</span><button type="button" class="x" data-action="close" aria-label="Cerrar ficha">${closeIcon}</button></div>
@@ -614,14 +678,23 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   outlineFromRow(null);
   highlightFromShape(null);
   zoneControls();
-  const visible=selectorVisible(rows,listState(),block,order);
+  let visible=selectorVisible(rows,listState(),block,order);
+  if(cartera){
+   if(cartera.buscar)visible=visible.filter(r=>cartera.coincide(r.lot,cartera.buscar));
+   if(order==='consultas')visible.sort((a,b)=>cartera.total(b.id)-cartera.total(a.id)||collator.compare(a.label,b.label));
+  }
   // Con la regla de las miniwebs la lista se ordena por número de lote, que es como se nombra cada lote.
   if(section.dataset.estados==='regla'&&order==='numero')visible.sort((a,b)=>collator.compare(a.label,b.label)||collator.compare(a.block,b.block));
   const base=rows.filter(r=>!r.unavailable&&(!block||r.block===block));
   const counts=lotCounts(base.map(r=>r.lot));
   q('.chips').innerHTML=[['','Todos'],...['disponible','reservado','vendido','proximamente',...(counts.states.sin&&salesZones(currentConfig).zonas.length?['sin']:[])].map(key=>[key,states[key].text])].map(([key,text])=>`<button type="button" class="chip" data-state="${key}" aria-pressed="${state===key}" ${key?`style="--c:${stateOf({estado:key}).color}"`:''}>${key?'<i></i>':''}${text}<b>${key?counts.states[key]:counts.total}</b></button>`).join('')+'<span class="leg"><i></i>'+ (section.dataset.estados==='regla'?'No comercializado':'No a la venta')+'</span>';
   q('.count').innerHTML=`<b>${visible.length}</b> ${visible.length===1?'lote':'lotes'}`;
-  list.innerHTML=visible.map(row=>{const sale=stateOf(row.lot);return `<button type="button" class="row" data-row-state="${escape(row.lot.estado)}" data-select="${escape(row.id)}" aria-current="${row.id===selected}" aria-pressed="${comparison.includes(row.id)}" style="--c:${sale.color}"><span class="n">${escape(row.label)}</span><span class="t"><b>${escape(label(row))}</b>${zoneTag(row)}<span>${row.zone&&immersiveZones()&&section.dataset.estados!=='regla'?' · ':''}${escape(area(row.lot.superficie_m2))} · <strong data-lot-status="${escape(row.lot.estado)}">${escape(sale.text)}</strong></span></span><span class="p">${soldRule(row.lot)?'':escape(usd(row.lot.precio_usd))+`<span>${escape(unitLabel(row.lot))}</span>`}</span></button>`}).join('')||'<p class="empty" role="status">No hay lotes con estos filtros.</p>';
+  list.innerHTML=visible.map(row=>{const sale=stateOf(row.lot);const content=`<button type="button" class="row" data-row-state="${escape(row.lot.estado)}" data-select="${escape(row.id)}" aria-current="${row.id===selected}" aria-pressed="${comparison.includes(row.id)}" style="--c:${sale.color}"><span class="n">${escape(row.label)}</span><span class="t"><b>${escape(label(row))}</b>${zoneTag(row)}<span>${row.zone&&immersiveZones()&&section.dataset.estados!=='regla'?' · ':''}${escape(area(row.lot.superficie_m2))} · <strong data-lot-status="${escape(row.lot.estado)}">${escape(sale.text)}</strong></span></span><span class="p">${soldRule(row.lot)?'':escape(usd(row.lot.precio_usd))+`<span>${escape(unitLabel(row.lot))}</span>`}</span></button>`;
+   if(!cartera)return content;
+   const n=cartera.total(row.id);
+   const consultas=n?'<button type="button" data-requests="'+escape(row.id)+'" aria-label="Ver consultas de '+escape(label(row))+'">'+n+(n===1?' consulta':' consultas')+' <span aria-hidden="true">›</span></button>':'';
+   return '<div class="neo-entry">'+content+consultas+'</div>';
+  }).join('')||'<p class="empty" role="status">No hay lotes con estos filtros.</p>';
   paintMap();paintLotLabels();paintCard();paintTray();paintListState();
  }
  function focusSelection(row,fromList=false,immediate=false){
@@ -666,11 +739,13 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   const side=readRect(q('.side')),bounds=rowBounds([row],worldHeight);
   const underList=side&&bounds&&mapRect.left+(bounds.left-next[0])/next[2]*mapRect.width<side.right+12&&mapRect.left+(bounds.right-next[0])/next[2]*mapRect.width>side.left-12&&mapRect.top+(bounds.top-next[1])/next[3]*mapRect.height<side.bottom+12&&mapRect.top+(bounds.bottom-next[1])/next[3]*mapRect.height>side.top-12;
   // At a photo edge, give the lot space by folding the list, never by zooming in.
-  if(!desktopZonePlan()&&!comparison.length&&selected&&underList){listCollapsed=true;paintListState();occluders=blockers();next=solve()}
+  if(!cartera&&!desktopZonePlan()&&!comparison.length&&selected&&underList){listCollapsed=true;paintListState();occluders=blockers();next=solve()}
   if(next.some((v,i)=>Math.abs(v-view[i])>1e-7))fly(next);
  }
  function pick(id,fromList=false){
-  const row=byId.get(id);if(!row)return;cancelAnimationFrame(frame);listCollapsed=false;if(compact()){mobileListOpen=false;section.removeAttribute('data-list-panel-hidden');if(!fullscreen()&&section.dataset.listOnly!=='true'&&!sheetMode())section.scrollIntoView({block:'start',behavior:'instant'}); }
+  const row=byId.get(id);if(!row)return;
+  if(cartera){outlineFromRow(null);if(!cartera.coincide(row.lot,cartera.buscar)){cartera.buscar='';q('.find').value=''}}
+  cancelAnimationFrame(frame);listCollapsed=false;if(compact()){mobileListOpen=false;section.removeAttribute('data-list-panel-hidden');if(!fullscreen()&&section.dataset.listOnly!=='true'&&!sheetMode())section.scrollIntoView({block:'start',behavior:'instant'}); }
   if(comparison.length){if(row.id!==comparison[0])comparison=[comparison[0],row.id];selected=null;onSelect?.(null)}else{selected=row.id;onSelect?.(row.id)}paint();
   if(ready)focusSelection(row,fromList);
   if(fromList&&sheetMode()&&!fullscreen()){
@@ -701,7 +776,17 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
  const chooseBlocks=[...new Set(rows.filter(r=>!r.unavailable).map(r=>r.block).filter(Boolean))].sort(collator.compare);
  for(const name of chooseBlocks)blockSelect.add(new Option('Manzana '+name,name));
  blockSelect.addEventListener('change',()=>{block=blockSelect.value;selected=null;onSelect?.(null);paint();if(ready)fly(block?fit(rows.filter(r=>!r.unavailable&&r.block===block)):resetTarget())},{signal});
- q('.order').addEventListener('change',e=>{order=e.target.value;paint()},{signal});
+ if(cartera){
+  const input=document.createElement('input');
+  input.type='search';input.className='find';input.placeholder='Manzana o lote';
+  input.setAttribute('aria-label',input.placeholder);input.value=cartera.buscar||'';
+  q('.side header').append(input);
+  input.addEventListener('input',()=>{cartera.buscar=input.value;paint()},{signal});
+  const sort=q('.order');sort.add(new Option('Más consultas','consultas'));
+  if(cartera.orden){sort.value=cartera.orden;order=sort.value||'numero'}
+  list.addEventListener('click',e=>{const id=e.target.closest('[data-requests]')?.dataset.requests;if(id)cartera.abrir(id)},{signal});
+ }
+ q('.order').addEventListener('change',e=>{order=e.target.value;if(cartera)cartera.orden=order;paint()},{signal});
  q('.f-state').addEventListener('change',e=>{if(sheetMode()){phoneState=e.target.value;paint();return}state=e.target.value;if(selected&&!selectorVisible(rows,state,block).some(r=>r.id===selected)){selected=null;onSelect?.(null)}paint()},{signal});
  q('.f-zone').addEventListener('change',e=>{block=e.target.value;selected=null;onSelect?.(null);paint()},{signal});
  let suppressClick=false;
@@ -758,8 +843,11 @@ css.rel='stylesheet';css.href='/css/miniweb-selector.css?v=20261125-entrada-plan
   image.setAttribute('height',worldHeight/extent.height);
   if(rasterExtent||whiteMap)section.dataset.mapWhite='true';else delete section.dataset.mapWhite;
   for(const row of rows){if(!row.points&&!row.pin)continue;const attrs=row.points?{points:row.points.map(([u,v])=>[u*843,v*worldHeight].join(',')).join(' ')}:{cx:row.pin[0]*843,cy:row.pin[1]*worldHeight,r:5};const shape=create(row.points?'polygon':'circle',attrs);
-   shape.setAttribute('class','lot'+(row.unavailable?' nov':''));shape.dataset.state=states[row.lot.estado]?row.lot.estado:'sin';shape.setAttribute('vector-effect','non-scaling-stroke');shape.style.setProperty('--c',row.zone&&!row.unavailable&&salesZones(currentConfig).colorPor==='zona'?salesZoneColor(row.zone,paletteTokens(currentConfig.paleta).texto):stateOf(row.lot).color);
-   if(row.zone){shape.dataset.zoneId=row.zone.id;paintSalesZone(shape,currentConfig,row.lot,project,map);if(!row.unavailable&&zoneSettings.colorPor==='zona')shape.dataset.zoneFill='true';}shape.setAttribute('aria-label',label(row)+', '+(row.unavailable&&section.dataset.estados==='regla'?'No comercializado':stateOf(row.lot).text));
+   const fueraDeVenta=row.unavailable&&(!row.contextOnly||row.lot.estado==='no_a_la_venta'||!states[row.lot.estado]);
+   shape.setAttribute('class','lot'+(fueraDeVenta?' nov':''));
+   if(row.contextOnly){shape.style.pointerEvents='none';shape.setAttribute('aria-hidden','true')}
+   shape.dataset.state=states[row.lot.estado]?row.lot.estado:'sin';shape.setAttribute('vector-effect','non-scaling-stroke');shape.style.setProperty('--c',row.zone&&!row.unavailable&&salesZones(currentConfig).colorPor==='zona'?salesZoneColor(row.zone,paletteTokens(currentConfig.paleta).texto):stateOf(row.lot).color);
+   if(row.zone){shape.dataset.zoneId=row.zone.id;paintSalesZone(shape,currentConfig,row.lot,project,map);if(!row.unavailable&&zoneSettings.colorPor==='zona')shape.dataset.zoneFill='true';}shape.setAttribute('aria-label',label(row)+', '+(fueraDeVenta&&section.dataset.estados==='regla'?'No comercializado':stateOf(row.lot).text));
    if(!row.unavailable){shape.setAttribute('tabindex','0');shape.setAttribute('role','button');shape.addEventListener('click',()=>{if(!suppressClick)pick(row.id)},{signal});shape.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();pick(row.id)}},{signal})}else{shape.setAttribute('aria-disabled','true');shape.setAttribute('role','img')}
    shape.dataset.lotId=row.id;
    shapes.set(row.id,shape);map.append(shape);

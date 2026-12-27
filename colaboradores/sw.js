@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sur-patagonia-aliados-v12';
+const CACHE_NAME = 'sur-patagonia-aliados-v13';
 const CACHE_PREFIX = 'sur-patagonia-aliados-';
 
 const STATIC_ASSETS = [
@@ -49,6 +49,12 @@ self.addEventListener('fetch', event => {
     url.hostname === 'surpatagonia.com.ar' ||
     url.hostname === 'www.surpatagonia.com.ar';
   if (!isTransitionHost && url.origin !== self.location.origin) return;
+  // Los documentos y los módulos del panel deben pertenecer al mismo despliegue.
+  if (/^\/(?:r\/|api\/|qr-bootstrap(?:\.html)?$|js\/qr-)/.test(url.pathname)) return;
+  if (url.origin === self.location.origin && /^\/(?:js|css)\//.test(url.pathname)) {
+    event.respondWith(fetch(req,{cache:'no-store'}));
+    return;
+  }
 
   // HTML interno de colaboradores → siempre red primero
   const isInternalHtml =
@@ -62,13 +68,13 @@ self.addEventListener('fetch', event => {
     );
 
   if (isInternalHtml) {
-    event.respondWith(fetch(req).catch(() => caches.match(req)));
+    event.respondWith(fetch(req).catch(() => caches.match(req,{cacheName:CACHE_NAME})));
     return;
   }
 
   // Recursos estáticos propios → cache first
   event.respondWith(
-    caches.match(req).then(cached => cached || fetch(req).then(res => {
+    caches.match(req,{cacheName:CACHE_NAME}).then(cached => cached || fetch(req).then(res => {
       if (res.ok) {
         const clone = res.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(req, clone));

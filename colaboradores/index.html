@@ -1302,7 +1302,7 @@
 import { canalVisible, canalEnCatalogo, crearFiltroDeCatalogo } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
   import { aplicarConfigVisual, leerConfigVisual } from '../js/panel-config.js'
-  import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm'
+
 
   const supabase = createClient(
     'https://wajkfydxutptcvvfwrvq.supabase.co',
@@ -1310,6 +1310,26 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     { auth: { storageKey: 'sp-colab-session' } }
   )
 
+  // La base decide por cuenta y canal. Sin autorización se conserva el circuito anterior.
+  async function usaPanelDePrueba() {
+    if (location.origin !== 'https://surpatagonian.com' || supabase.supabaseUrl !== 'https://wajkfydxutptcvvfwrvq.supabase.co') return false
+    try {
+      const {data, error} = await supabase.auth.getSession()
+      const meta = data?.session?.user?.app_metadata
+      if (error || meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
+      const permiso = await supabase.rpc('rpc_panel_habilitado_v1')
+      return !permiso.error && permiso.data === true
+    } catch { return false }
+  }
+  if (await usaPanelDePrueba()) {
+    try {
+      const {iniciarPiloto} = await import('../js/panel-inmobiliaria-inicio.mjs?v=2712neo')
+      await iniciarPiloto(supabase)
+    } catch {
+      document.getElementById('mainContent').textContent = 'No pudimos abrir el panel. Recargá la página para volver a intentar.'
+    }
+  } else {
+  const {default:QRCode} = await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm')
   leerConfigVisual(supabase).then(aplicarConfigVisual).catch(error => {
     console.warn('[config visual] Se usa la configuración visual incorporada:', error?.message || error)
   })
@@ -5381,6 +5401,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }, { once:true })
 
   })()
+  }
 </script>
 </body>
 </html>

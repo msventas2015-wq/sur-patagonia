@@ -57,7 +57,7 @@ export function miniwebZones(catalog=[],lots=[]){
 }
 function zoneInk(color){if(!color)return '#fff';const c=color.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]>.179?'#101718':'#fff'}
 const stateLabel=s=>Object.hasOwn(estados,s)?estados[s]:estados.sin;
-const serviceLabels={agua_corriente:'Agua corriente',luz_electrica:'Electricidad',gas_natural:'Gas natural',cloaca:'Red cloacal',wifi:'Wi-Fi',porteria:'Portería',sum:'Salón de usos múltiples',parrillas:'Parrillas',senderos:'Senderos',muelle:'Acceso al agua',playa:'Playa',cancha:'Cancha',piscina:'Piscina',vigilancia:'Vigilancia',calles_ripio:'Calles internas',calles_asfalto:'Calles asfaltadas'};
+export const serviceLabels={agua_corriente:'Agua corriente',luz_electrica:'Electricidad',gas_natural:'Gas natural',cloaca:'Red cloacal',wifi:'Wi-Fi',porteria:'Portería',sum:'Salón de usos múltiples',parrillas:'Parrillas',senderos:'Senderos',muelle:'Acceso al agua',playa:'Playa',cancha:'Cancha',piscina:'Piscina',vigilancia:'Vigilancia',calles_ripio:'Calles internas',calles_asfalto:'Calles asfaltadas'};
 const fonts='https://use.typekit.net/pfz4xlh.css';
 export const demoLots=Array.from({length:8},(_,i)=>({id:'demo-'+(i+1),numero:String(i+1),superficie_m2:[920,1080,890,1250,800,1050,1170,1320][i],precio_usd:[38000,44000,41000,56000,39000,47000,52000,59000][i],tipo_lote:i<3||i===4?'Bosque':'Mirador',estado:i===4?'vendido':[2,6].includes(i)?'reservado':'disponible',mapa_x:[28,43,57,72,29,44,59,73][i],mapa_y:i<4?38:65}));
 export const demoProject={nombre:'Naciente Patagonia',tagline:'El paisaje, el espacio y un lugar propio.',ciudad:'Patagonia',provincia:'Argentina',descripcion:'Un desarrollo residencial organizado en dos sectores: Bosque y Mirador. La propuesta reúne lotes de distintas superficies, espacios abiertos y recorridos internos.\n\nEsta presentación permite conocer el proyecto antes de elegir un lote: su entorno, los servicios informados y las características de cada sector.',hectareas_total:12,cantidad_lotes:8,sup_min_m2:800,sup_max_m2:1320,precio_desde:38000,acceso_desc:'Acceso por camino de ripio. Aquí se presenta el recorrido y la distancia desde los puntos de referencia del proyecto.',servicios:['luz_electrica','calles_ripio','senderos'],zonificacion:'Residencial — dato ilustrativo',cronograma:'Etapa de presentación — ejemplo visual',financiacion:'Las condiciones se completan para cada desarrollo.',foto_portada:'/assets/DESEMBOQUE-24.webp',fotos:['/assets/DESEMBOQUE-23.webp','/assets/DESEMBOQUE-20.jpg'],video_url:'/assets/hero-loop.mp4',mapa_imagen_url:'/assets/DJI_0272-Pano%20(1).webp',masterplan_url:'/assets/plano-buena-vista.webp',tema:JSON.stringify({miniweb:{estilo:'inmersivo'}})};
@@ -161,7 +161,7 @@ export function syncEstudioStylesheet(root,enabled){
  const sheet=root.ownerDocument.createElement('link');sheet.rel='stylesheet';sheet.href='/css/miniweb-estudio.css?v=20261113-estudio9';sheet.dataset.miniwebEstudio='';root.append(sheet);return sheet;
 }
 
-async function miniwebLotMap(p,config,sourceLots,lots) {
+export async function miniwebLotMap(p,config,sourceLots,lots) {
  const configuredMap=safeUrl(p.mapa_imagen_url);
  const scene=config.recorrido?.escena;
  const originalPlan=isAlamosReferenceProject(p) && Object.values(config.lotes||{}).some(card=>card.recorrido?.plano?.id==='alamos');
