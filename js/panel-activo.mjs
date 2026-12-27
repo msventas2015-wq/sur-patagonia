@@ -365,6 +365,7 @@ export async function mountActive(client, {uid, name, consultations=[], monthCol
   instance.setConsultations(consultations);
   instance.attach();
   if(refreshData)await instance.refresh();
+  if(!await instance.estilosListos)throw Error('No se pudo cargar el estilo del menú del panel.');
   instance.markChannelUpdated();
   return datos=>instance?.recibirCartera(uid,datos);
 }
@@ -653,6 +654,7 @@ function createPanel(client,uid,name,monthColor=()=> '#8a8a82',propertyLink) {
 function sincronizarActividad(){
  const {a,b}=hcRango();
  Object.assign(fechasHistoria,{period:a?'own':'all',from:a,to:b});
+ return {a,b};
 }
 sincronizarActividad();
   function actividadCanal(codigo){
@@ -661,20 +663,15 @@ sincronizarActividad();
     if(!wrap){
       wrap=document.createElement('div');wrap.id='actividadCanal';
       contenedor.querySelector('summary').after(wrap);
-      if(contenedor.querySelector('.pv-periodo-bar-hero')){
-        // La conversión de QA conserva su propio período, independiente del filtro de cartera.
-        wrap.insertAdjacentHTML('afterend','<h3 class="pa-historico-total">Conversión de todos los puntos <small></small></h3>');
-        const periodo=contenedor.querySelector('#pvLiveTag');
-        const rango=contenedor.querySelector('.pa-historico-total small');
-        if(periodo){
-          const actualizar=()=>{rango.textContent=periodo.textContent};
-          actualizar();
-          new MutationObserver(actualizar).observe(periodo,{childList:true,subtree:true,characterData:true});
-        }
-      }
+      wrap.insertAdjacentHTML('afterend','<h3 class="pa-historico-total">Conversión de todos los puntos <small></small></h3>');
     }
     const fechasMC=fechasHistoria;
-    sincronizarActividad();
+    const rango=sincronizarActividad();
+    const etiqueta=hcEstado.periodo==='own'
+      ? [rango.a,rango.b].map(d=>d.split('-').reverse().join('/')).join(' – ')
+      : $('[data-hc-periodo]').selectedOptions[0].textContent;
+    contenedor.querySelector('.pa-historico-total small').textContent=etiqueta;
+    window.panelActivoCanal.aplicarPeriodo(rango,hcEstado.periodo==='today',etiqueta);
     const refs=puntosActuales(),{visitas}=window.panelActivoCanal.puntos();
     const ev=refs.flatMap(p=>pd.actividadDigital({...p,compartir:true},visitas,channelConsultations,{nombrarDestino:true,lotes:data.lotes_asignados||[]})).sort((a,b)=>a[0].localeCompare(b[0])||a[4].localeCompare(b[4]));
  const punto=refs.find(x=>x.codigo===codigo);
@@ -1845,7 +1842,12 @@ sincronizarActividad();
   const entryKey='sp-panel-entrada-v3:'+uid;
   try {const saved=localStorage.getItem(entryKey);if(views[saved])view=saved;else if(saved==='evolucion')view='cartera';}catch{}
   tab=tabs[view]?.[0]||'';
-  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css'; document.head.append(stylesheet);
+  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css';
+  const estilosListos=new Promise(resolve=>{
+    stylesheet.onload=()=>resolve(true);
+    stylesheet.onerror=()=>resolve(false);
+  });
+  document.head.append(stylesheet);
   document.body.classList.add('pa-active');
   const nav=document.createElement('aside'); nav.className='pa-sidebar';
   const logo=$('.header-brand img')?.getAttribute('src')||'/assets/logo-surpatagonian-blanco.png';
@@ -1875,10 +1877,10 @@ sincronizarActividad();
   function ubicarPeriodo(desde,hasta){
     if(!desde||!hasta)return;
     const barra=$('.pv-periodo-bar-hero',desde),fechas=$('.pv-flt-custom',desde);
-    if(!barra||!fechas)return;
+    if(!barra)return;
     const inicio=hasta.querySelector(':scope > summary')?.nextElementSibling||hasta.firstElementChild;
     if(inicio!==barra)hasta.insertBefore(barra,inicio);
-    if(barra.nextElementSibling!==fechas)barra.after(fechas);
+    if(fechas&&barra.nextElementSibling!==fechas)barra.after(fechas);
   }
   function attach() {
     const main=$('#mainContent');
@@ -1967,7 +1969,8 @@ sincronizarActividad();
     return opciones===previa?opciones:{...opciones,contacto:contactoPDF(p.canal_id)};
   };
   const refresh=createPanelRefresher({
-    canRefresh:alVolver=>document.visibilityState==='visible'&&!sesionCerrada&&!api.pending()&&
+    canRefresh:alVolver=>!document.body.hasAttribute('data-error-panel')&&
+      document.visibilityState==='visible'&&!sesionCerrada&&!api.pending()&&
       (alVolver?enPropiedades()&&!editandoFicha():!editing()&&Date.now()-lastInteraction>=120000),
     read:async()=>{
       const recovered=await api.recover();
@@ -3115,6 +3118,7 @@ sincronizarActividad();
   const interactionEvents=['pointerdown','keydown','scroll','focusin'];
   interactionEvents.forEach(type=>document.addEventListener(type,onInteraction,{capture:true,passive:true}));
   function enPropiedades(){
+    if(document.body.hasAttribute('data-error-panel'))return false;
     const revisandoPedidos=view==='herramientas'&&(tool==='zona'||tool==='material');
     return ready&&!sesionCerrada&&(view==='propiedades'||revisandoPedidos)&&!document.body.classList.contains('ld-active');
   }
@@ -3184,5 +3188,5 @@ sincronizarActividad();
       render({preserveJourney:true});resize();
     }
   }
-  return {attach,refresh,setConsultations,preserveView,markChannelUpdated,recibirCartera};
+  return {attach,refresh,setConsultations,preserveView,markChannelUpdated,recibirCartera,estilosListos};
 }
