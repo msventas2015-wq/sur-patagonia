@@ -5,10 +5,11 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
-  "admin/crm.html": "6d439c5fa0fee3bfc26ea0922ec4d5069c7a00d4ef908d0d2b9f498a02d56153",
-  "admin/nuevo-canal.html": "2fa7d770abc6ec166687bb078387aabd59a61b198bb50e16d54ad8ca724f328f",
+  "js/panel-inmobiliaria-inicio.mjs": "a3cad684054f863ee983e45c2d244304c4a81d7b4ea5ace5e4314ce77970955d",
+  "admin/crm.html": "89fbe7c6acfe64678e590d41f95c461ba2e961da1c4fdd2968a4d482b12a1496",
+  "admin/nuevo-canal.html": "9f971c6915eae03c6900719e0c6df4e9aeba2b231d8480a41bb62f0bd5a86cdd",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
-  "colaboradores/index.html": "028f6d808a18a0990cbd0f7f61b4751c6cc38b29037b2f77ec11f950e94cb496",
+  "colaboradores/index.html": "7d109e3aefa1cfe187e8f53c28ba340605e8a2cbfd522cb388b8987ffb242a04",
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",
@@ -40,10 +41,10 @@ const cambios = {
 const rutas = new Map(m.assets.map(f => [f.path, f]));
 for (const [path, sha256] of Object.entries(cambios)) rutas.set(path, {path, sha256});
 m.assets = [...rutas.values()];
-if (m.version !== 1 || m.assets.length !== 1121 || m.runtime.length !== 28)
+if (m.version !== 1 || m.assets.length !== 1122 || m.runtime.length !== 28)
   throw Error("manifest_invalid");
 const all = [...m.assets, ...m.runtime];
-if (new Set(all.map(f => f.path)).size !== 1149) throw Error("duplicate_path");
+if (new Set(all.map(f => f.path)).size !== 1150) throw Error("duplicate_path");
 
 for (const f of all) {
   if (typeof f.path !== "string" || f.path.startsWith("/") ||
