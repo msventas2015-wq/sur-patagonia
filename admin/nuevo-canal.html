@@ -352,7 +352,14 @@ html,body{background:#0d1014!important}.admin-main{background:transparent!import
 /* Barra de guardado */
 .nc-save-bar{border-radius:10px 10px 0 0!important;padding:.85rem 1.2rem!important}
 .nc-save-bar .btn-secondary,.modal-actions .btn-secondary{display:inline-flex;align-items:center;min-height:40px;padding:.5rem 1.1rem;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.04);color:rgba(255,255,255,.82);font:650 .66rem 'Inter',sans-serif;letter-spacing:.07em;text-transform:uppercase;text-decoration:none;cursor:pointer}
-.nc-save-bar .btn-primary{min-height:40px;padding:.5rem 1.4rem;border:0;border-radius:8px;background:linear-gradient(135deg,#c9a84c,#e8c96a);color:#0c0c0e;font:700 .68rem 'Inter',sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
+.nc-save-bar .btn-primary,#secPerfilAgencia .btn-primary{min-height:40px;padding:.5rem 1.4rem;border:0;border-radius:8px;background:linear-gradient(135deg,#c9a84c,#e8c96a);color:#0c0c0e;font:700 .68rem 'Inter',sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
+#secPerfilAgencia{scroll-margin-block:84px 140px}
+#secPerfilAgencia .btn-primary{min-height:44px;scroll-margin-bottom:156px}
+#secPerfilAgencia .btn-primary:disabled{opacity:.65;cursor:wait}
+#secPerfilAgencia [role=status]{min-height:1.5em;margin-bottom:1rem;color:#ccd2da;font:500 .84rem/1.5 'Inter',sans-serif}
+#secPerfilAgencia .admin-input{min-height:44px;scroll-margin-block:84px 152px}
+#secPerfilAgencia input[type=file]::file-selector-button{cursor:pointer;margin-right:.8rem;border:0;border-radius:5px;background:#373d46;color:white;padding:.25rem .55rem}
+@media(max-width:560px){#secPerfilAgencia .btn-primary{width:100%}}
 .slot-edit-form .btn-primary{min-height:40px;padding:.5rem 1.2rem;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:rgba(255,255,255,.05);color:#fff;font:700 .66rem 'Inter',sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;justify-self:start}
 /* Ventana del QR */
 .modal-qr{width:420px!important;padding:2rem 2.1rem 1.8rem!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:14px!important;background:#121519!important;box-shadow:0 28px 80px rgba(0,0,0,.5)}
@@ -603,6 +610,7 @@ html:not(#_):not(#__):not(#___) body .admin-main :is(.rs,.slot-card,.nc-ref-add,
         <a href="#secUbicacion" data-sec="secUbicacion">Ubicación</a>
         <a href="#secNotas" data-sec="secNotas">Notas</a>
         <a href="#seccionAcceso" data-sec="seccionAcceso">Titular</a>
+        <a href="#secPerfilAgencia" data-sec="secPerfilAgencia" id="navPerfilAgencia" style="display:none">Perfil</a>
         <a href="#secHistorial" data-sec="secHistorial" id="navHistorial" style="display:none">Historial</a>
       </nav>
       <!-- ── 1. INFORMACIÓN BÁSICA ────────────────────── -->
@@ -790,6 +798,20 @@ html:not(#_):not(#__):not(#___) body .admin-main :is(.rs,.slot-card,.nc-ref-add,
         <input type="hidden" id="userId" value="" />
       </section>
 
+      <section class="nc-section" id="secPerfilAgencia" hidden>
+        <div class="nc-section-head"><h3 class="nc-section-title">Perfil de la inmobiliaria</h3></div>
+        <p class="nc-section-copy">Datos que verá la inmobiliaria en Mi perfil y usará en sus PDF. El acceso se administra en Usuarios.</p>
+        <form autocomplete="off">
+          <div class="nc-grid"></div>
+          <div class="nc-field" style="margin-block:24px">
+            <label class="admin-label" for="perfilLogo">Logo de la inmobiliaria</label>
+            <img alt="Logo actual" style="width:153px;max-width:100%;height:auto;object-fit:contain;margin-block:12px" hidden>
+            <input id="perfilLogo" class="admin-input" type="file" accept="image/png,image/jpeg">
+          </div>
+          <button class="btn-primary" type="submit">Guardar perfil</button>
+        </form>
+        <p class="nc-hint" role="status" style="margin-top:12px"></p>
+      </section>
       <section class="nc-section" id="secHistorial" style="display:none">
         <div class="nc-section-head"><h3 class="nc-section-title">Historial de destinos</h3><span class="tipo-tag">Solo lectura</span></div>
         <p class="nc-section-copy">Adónde mandó este canal a lo largo del tiempo, según los cambios de destino registrados. Lo más reciente arriba.</p>
@@ -849,14 +871,14 @@ html:not(#_):not(#__):not(#___) body .admin-main :is(.rs,.slot-card,.nc-ref-add,
 <script type="module">
 import { canalEnCatalogo } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
 import { supabase, PUBLIC_BASE_URL, PUBLIC_HOST } from '../js/config.js'
-import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm'
+import QRCode,{urlQR,enlazar} from '../js/qr-asignado.mjs'
 
 const BASE_URL = PUBLIC_BASE_URL
 document.getElementById('publicHostPreview').textContent = `${PUBLIC_HOST}/`
 const params   = new URLSearchParams(location.search)
 const editId   = params.get('id')
 function construirLinkDirecto(destino, codigo) {
-  return `${BASE_URL}/r/${codigo}?via=link`
+  return enlazar(urlQR(BASE_URL,codigo))
 }
 
 let _canalId            = editId || null
@@ -932,6 +954,8 @@ function e2ErrorConfirmaAbortada(error) {
 }
 
 function e2MensajeError(error) {
+  if (String(error?.message || '').includes('QR_INMOBILIARIA_YA_ASIGNADO'))
+    return 'Esta inmobiliaria ya tiene un QR para ese inmueble. Usá el existente o reactivalo si está inactivo.'
   return [error?.message, error?.details, error?.hint].filter(Boolean).join(' · ') || 'Error E2 sin detalle.'
 }
 
@@ -1155,6 +1179,21 @@ function toSlug(str) {
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9\s-]/g, '')
     .trim().replace(/\s+/g, '-')
+}
+
+// Aviso previo en el canal que se está editando. La base comprueba los ID
+// de propiedad y proyecto incluso si dos operadores actúan a la vez.
+function asignacionOcupada(referencias, destino, propia = null) {
+  const normalizar = ruta => String(ruta || '').replace(/^\/proyecto-mini\?slug=([a-z0-9-]+)$/, '/$1')
+  const clave = normalizar(destino)
+  if (['', '/', '/propiedades', '/proyectos', '/servicios'].includes(clave)) return
+  return referencias.find(r => r.id !== propia && normalizar(r.destino) === clave)
+}
+
+function avisoAsignacion(referencia) {
+  alert(referencia.activo === false
+    ? 'Esta inmobiliaria ya tiene un QR inactivo para ese inmueble. Reactivá ese QR para volver a compartirlo.'
+    : 'Esta inmobiliaria ya tiene un QR para ese inmueble. Usá el que figura en la lista.')
 }
 
 function esActivo(tipo) {
@@ -1768,7 +1807,7 @@ async function cargarPuntosReferencias() {
     const puntoUbicacion = r.punto_ubicacion || ''
     const esPrincipal = puntoTipo === 'principal'
     const opcionesTipo = opcionesTipoPunto(puntoMovilidad, puntoTipo)
-    const linkQr = `${BASE_URL}/r/${r.codigo}`
+    const linkQr = urlQR(BASE_URL,r.codigo)
     return `
     <div class="slot-card${activo ? '' : ' inactivo'}${esPrincipal ? ' principal' : ''}" id="slot-${r.id}">
       <div class="slot-card-head">
@@ -1909,6 +1948,10 @@ window.guardarDestinoRef = async (id) => {
   let destinoAplicado = false
   try {
     if (canalActivo && payload.destino !== original.destino) {
+      if (document.getElementById('tipo').value === 'inmobiliaria') {
+        const repetida = asignacionOcupada([..._referenciasPorId.values()], payload.destino, id)
+        if (repetida) return avisoAsignacion(repetida)
+      }
       const cambio = await cambiarDestinoActivoExcepcional(original, payload.destino)
       if (cambio?.cancelada) return
       destinoAplicado = true
@@ -1967,13 +2010,17 @@ window.agregarReferencia = async function() {
   // Código opaco permanente con anti-colisión global. El tipo, nombre,
   // ubicación y canal siguen como metadata y jamás entran al identificador.
   const [{ data: refsCanal, error: refsCanalError }, { data: refsTodas, error: refsTodasError }, { data: canalesCodigos, error: canalesCodigosError }] = await Promise.all([
-    supabase.from('referencias').select('codigo, punto_orden').eq('canal_id', _canalId),
+    supabase.from('referencias').select('id, codigo, punto_orden, destino, activo').eq('canal_id', _canalId),
     supabase.from('referencias').select('codigo'),
     supabase.from('canales').select('codigo'),
   ])
   if (refsCanalError || refsTodasError || canalesCodigosError) {
     alert('No se pudo verificar si el código del punto QR ya existe. Probá de nuevo antes de generar el QR.')
     return
+  }
+  if (document.getElementById('tipo').value === 'inmobiliaria' && !e2LeerPendiente()) {
+    const repetida = asignacionOcupada(refsCanal || [], destino)
+    if (repetida) return avisoAsignacion(repetida)
   }
   const codigosOcupados = new Set([
     ...(refsTodas || []).map(r => String(r.codigo || '').trim()).filter(Boolean),
@@ -2138,7 +2185,7 @@ window.toggleRefActivo = async (id, boton) => {
 window.verQR = (codigo, nombreEnc, destinoEnc) => {
   const nombre  = decodeURIComponent(nombreEnc)
   const destino = decodeURIComponent(destinoEnc)
-  const linkQR      = `${BASE_URL}/r/${codigo}`
+  const linkQR      = urlQR(BASE_URL,codigo)
   const linkDirecto = construirLinkDirecto(destino, codigo)
 
   document.getElementById('modalNombre').textContent    = nombre
@@ -2271,6 +2318,10 @@ if (editId) {
   if (c) {
     _canalId = c.id
     _usuarioAsignadoOriginal = c.user_id || null
+    if ((location.origin === 'https://surpatagonian.com' && supabase.supabaseUrl === 'https://wajkfydxutptcvvfwrvq.supabase.co') && c.user_id && c.activo && c.tipo === 'inmobiliaria') {
+      import('../js/admin-perfil-inmobiliaria.mjs').then(m=>m.montarPerfilAdmin(supabase,c))
+        .catch(()=>console.warn('No se pudo cargar el perfil de la inmobiliaria.'))
+    }
     _emailCanalOriginal = c.email || null
     _colaboradorEmailOriginal = c.colaborador_email || null
     _esLegacyPasivoSinRubro = !esActivo(c.tipo) && !c.rubro_id

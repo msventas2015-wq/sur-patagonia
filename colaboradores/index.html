@@ -1299,10 +1299,12 @@
 </main>
 
 <script type="module">
+import { COHORT_PALETTE_24, COHORT_COLOR_NEUTRAL, colorCohorteMes } from '../js/paleta-cohortes.mjs'
+
 import { canalVisible, canalEnCatalogo, crearFiltroDeCatalogo } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
   import { aplicarConfigVisual, leerConfigVisual } from '../js/panel-config.js'
-  import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm'
+  import QRCode,{urlQR,enlazar} from '../js/qr-asignado.mjs'
 
   const supabase = createClient(
     'https://wajkfydxutptcvvfwrvq.supabase.co',
@@ -1479,23 +1481,6 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     cerrado: 'Cerrado'
   };
 
-  // Paleta de cohortes aprobada 21-sep-2026: 24 meses consecutivos sin repetir color.
-  // El color depende del año-mes real, no de cuántos meses devolvió un filtro.
-  const COHORT_PALETTE_24 = Object.freeze([
-    '#fe4b81', '#b7ed26', '#af5afa', '#fe9d20', '#16c8f1', '#ed45ba',
-    '#62eb42', '#ff7146', '#6195ff', '#db48e5', '#f1d43d', '#25d9b3',
-    '#45b8ff', '#e650a4', '#84ee37', '#a85dec', '#ffda44', '#31d6c4',
-    '#ff5378', '#7b69f5', '#e98323', '#4be283', '#e65363', '#ae71f2'
-  ]);
-  const COHORT_COLOR_NEUTRAL = '#8a8a82';
-
-  function colorCohorteMes(mesKey) {
-    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(mesKey || ''));
-    if (!match) return COHORT_COLOR_NEUTRAL;
-    const numeroMes = (Number(match[1]) - 2026) * 12 + Number(match[2]) - 1;
-    const indice = ((numeroMes % COHORT_PALETTE_24.length) + COHORT_PALETTE_24.length) % COHORT_PALETTE_24.length;
-    return COHORT_PALETTE_24[indice];
-  }
 
   function normalizarEstadoRecorrido(estado) {
     const key = String(estado || 'nueva').toLowerCase();
@@ -1791,7 +1776,14 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
     if (!session) { location.href = 'login.html'; return }
 
-    const meta = session.user.app_metadata || {}
+    // Validar el rol vigente antes de elegir el panel. Conservar la sesión si cambió.
+    const actual = await supabase.auth.getUser()
+    const meta = actual.data?.user?.app_metadata || {}
+    if (actual.error || actual.data?.user?.id !== session.user.id ||
+        meta.rol !== session.user.app_metadata?.rol || meta.tipo_acceso !== session.user.app_metadata?.tipo_acceso) {
+      document.getElementById('mainContent').textContent = 'No se pudo validar el acceso actual. Volvé a ingresar para continuar.'
+      return
+    }
     if (meta.rol !== 'colaborador') {
       await supabase.auth.signOut()
       location.href = 'login.html'
@@ -1824,7 +1816,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       }, fila => ({nombre:fila.nombre,id:fila.id}))
     } catch (error) {
       console.error(error)
-      document.getElementById('mainContent').innerHTML = '<div class="empty-msg">No pudimos cargar tus canales. Tus métricas no se reemplazaron por ceros. Probá actualizar.</div>'
+      document.getElementById('mainContent').innerHTML = '<div class="empty-msg">No pudimos cargar tus datos. Probá de nuevo en unos segundos.<p><button class="pv-aplicar" onclick="location.reload()">Reintentar</button></p></div>'
       return
     }
 
@@ -1835,6 +1827,16 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
 
     const esPasivo  = meta.tipo_acceso === 'pasivo'
+    const panelActivo = !esPasivo && (location.origin === 'https://surpatagonian.com' && supabase.supabaseUrl === 'https://wajkfydxutptcvvfwrvq.supabase.co')
+    // Si el rol sólo puede leer las columnas anteriores se mantiene la cartera.
+    // Nunca se infiere el lote por el mensaje ni se cambia de sesión.
+    const lecturaInmobiliaria = crear => async (cursor,contar) => {
+      const ampliar = panelActivo
+      const respuesta = await crear(cursor,contar,ampliar)
+      if (!ampliar || !['42703','42501','PGRST204'].includes(respuesta?.error?.code)) return respuesta
+      console.warn('No se pudo ampliar el detalle comercial. Se comprueba la lectura original.')
+      return crear(cursor,contar,false)
+    }
     const canalesVisiblesPanel = () => canales.filter(c => canalVisible(c))
     let codigos   = canales.map(c => c.codigo)
     let ahora     = new Date()
@@ -1885,13 +1887,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
           if (cursor) q = despuesDesc(q, 'created_at', cursor.created_at, 'id', cursor.id)
           return q
         }, fila => ({created_at:fila.created_at,id:fila.id}))),
-        esPasivo ? cargarContactosPasivos() : cargarPorBloques('contactos', codigosRef, (refs, bloque) => cargarKeyset(`contactos [${bloque + 1}]`, (cursor, contar) => {
+        esPasivo ? cargarContactosPasivos() : cargarPorBloques('contactos', codigosRef, (refs, bloque) => cargarKeyset(`contactos [${bloque + 1}]`, lecturaInmobiliaria((cursor, contar, camposInmobiliaria) => {
           let q = supabase.from('contactos')
-            .select('id,created_at,fecha,nombre,mensaje,estado,origen,canal_ref,canal_via,propiedad_id,proyecto_slug,persona_id,fecha_cierre,propiedades(titulo)', { count: contar ? 'exact' : undefined })
+            .select('id,created_at,fecha,nombre,mensaje,estado,origen,canal_ref,canal_via,propiedad_id,proyecto_slug,'+(camposInmobiliaria?'lote_id,':'')+'persona_id,fecha_cierre,propiedades(titulo)', { count: contar ? 'exact' : undefined })
             .in('canal_ref', refs).order('created_at', {ascending:false}).order('id', {ascending:false}).limit(PAGE_SIZE)
           if (cursor) q = despuesDesc(q, 'created_at', cursor.created_at, 'id', cursor.id)
           return q
-        }, fila => ({created_at:fila.created_at,id:fila.id}))),
+        }), fila => ({created_at:fila.created_at,id:fila.id}))),
         cargarPorBloques('campañas', canalIds, (ids, bloque) => cargarKeyset(`campañas [${bloque + 1}]`, (cursor, contar) => {
           let q = supabase.from('campanas_canales')
             .select('canal_id,campana_id,campanas(nombre,url_destino,activa,fecha_inicio,fecha_fin)', { count: contar ? 'exact' : undefined })
@@ -2119,13 +2121,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     let proyectosRows = [], propiedadesRows = []
     try {
       ;[proyectosRows, propiedadesRows] = await Promise.all([
-        derivedSlugs.length ? cargarPorBloques('proyectos referenciados', derivedSlugs, (slugs, bloque) => cargarKeyset(`proyectos referenciados [${bloque + 1}]`, (cursor, contar) => {
+        derivedSlugs.length ? cargarPorBloques('proyectos referenciados', derivedSlugs, (slugs, bloque) => cargarKeyset(`proyectos referenciados [${bloque + 1}]`, lecturaInmobiliaria((cursor, contar, camposInmobiliaria) => {
           let q = supabase.from('proyectos')
-            .select('id,slug,nombre,foto_portada', { count: contar ? 'exact' : undefined })
+            .select('id,slug,nombre,foto_portada'+(camposInmobiliaria?',ciudad':''), { count: contar ? 'exact' : undefined })
             .in('slug', slugs).order('id').limit(PAGE_SIZE)
           if (cursor) q = q.gt('id', cursor.id)
           return q
-        }, fila => ({id:fila.id}))) : [],
+        }), fila => ({id:fila.id}))) : [],
         propiedadIdsVinculadas.length ? cargarPorBloques('propiedades vinculadas', propiedadIdsVinculadas, (ids, bloque) => cargarKeyset(`propiedades vinculadas [${bloque + 1}]`, (cursor, contar) => {
           let q = supabase.from('propiedades')
             .select('id,titulo,imagenes,dormitorios,banos,superficie_cubierta,superficie_total', { count: contar ? 'exact' : undefined })
@@ -2159,6 +2161,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
     // Fuente única de las líneas del gráfico. El pasivo agrupa por negocio;
     // el activo agrupa por propiedad real vinculada a sus referencias.
+    const usaPanelActivo = panelActivo
     function unidadesGrafico() {
       if (esPasivo) return comerciosDelAliado.map(com => ({
         key: `canal:${com.codigo}`,
@@ -2194,6 +2197,14 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         })
         porPropiedad.get(key).codigos.add(slot.codigo)
       })
+      // En el informe se conservan las series por inmueble. También entran los
+      // puntos generales y desarrollos, que no tienen una propiedad asociada.
+      if (usaPanelActivo) for (const r of misSlots) {
+        if (!r.activo || propiedadIdDeSlot(r)) continue
+        const key = 'referencia:' + r.id
+        porPropiedad.set(key, {key,codigo:r.codigo,nombre:r.nombre || r.codigo,
+          color:colorDeSlot(r.codigo),codigos:new Set([r.codigo])})
+      }
       return [...porPropiedad.values()].sort((a,b) => a.nombre.localeCompare(b.nombre, 'es'))
     }
 
@@ -2201,10 +2212,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       const slotsActivos = misSlots.filter(slot => slot.activo !== false)
       const propiedades = unidadesGrafico()
         .filter(unidad => unidad.propiedadId && unidad.codigos.size > 0)
-        .map(unidad => ({
-          ...unidad,
-          slot: slotsActivos.find(slot => propiedadIdDeSlot(slot) === unidad.propiedadId) || null
-        }))
+        .flatMap(unidad => {
+          const puntos = slotsActivos.filter(slot => propiedadIdDeSlot(slot) === unidad.propiedadId)
+          if (!usaPanelActivo) return [{...unidad, slot:puntos[0] || null}]
+          return puntos.map(slot => ({...unidad, key:'referencia:'+slot.id, codigo:slot.codigo,
+            codigos:new Set([slot.codigo]), slot, nombre:unidad.nombre+' · '+slot.codigo}))
+        })
         .filter(unidad => unidad.slot)
       const generales = slotsActivos
         .filter(slot => !propiedadIdDeSlot(slot))
@@ -2351,11 +2364,11 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       return canvasABlobPng(canvas)
     }
 
-    async function descargarPngQR(url, nombreArchivo, color) {
+    async function descargarPngQR(url, nombreArchivo, color, autorizar) {
       if (qrDownloadEnCurso) return
       qrDownloadEnCurso = true
       try {
-        let blob
+        let blob, reducido = false
         try {
           blob = await generarPngQR(url, QR_DOWNLOAD_SIZE, color)
         } catch (error4000) {
@@ -2367,9 +2380,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
             alert('No se pudo generar un QR válido. No se descargó ningún archivo.')
             return
           }
-          alert('Tu dispositivo no pudo generar el QR en 4000 × 4000. Se descargará una versión segura de 1024 × 1024.')
+          reducido = true
+          if (!autorizar) alert('Tu dispositivo no pudo generar el QR en 4000 × 4000. Se descargará una versión segura de 1024 × 1024.')
         }
 
+        // En el panel activo, comprobar el punto original justo antes de entregar el archivo.
+        if (autorizar && !await autorizar()) return false
         const blobUrl = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.download = nombreArchivo
@@ -2378,13 +2394,15 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         a.click()
         a.remove()
         setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+        if (autorizar && reducido) alert('Se inició la descarga del QR en 1024 × 1024 porque este dispositivo no pudo generar la versión de 4000 × 4000.')
+        if (autorizar) return true
       } finally {
         qrDownloadEnCurso = false
       }
     }
 
     const QR_BASE_URL_CANONICA = 'https://surpatagonian.com' // FUENTE: js/config.js PUBLIC_BASE_URL — mantener sincronizado
-    const linkQrCanonico = codigo => `${QR_BASE_URL_CANONICA}/r/${codigo}`
+    const linkQrCanonico = codigo => urlQR(QR_BASE_URL_CANONICA,codigo)
     const slotActivoPorCodigo = codigo => misSlots.find(slot => slot.codigo === codigo && slot.activo !== false) || null
 
     async function descargarQR(canvasId, codigo) {
@@ -2421,7 +2439,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         console.warn('[QR] Copia rechazada: el slot no está activo', codigo)
         return
       }
-      copiarLink(linkQrCanonico(codigo), btn)
+      copiarLink(usaPanelActivo?enlazar(linkQrCanonico(codigo)):linkQrCanonico(codigo), btn)
     }
 
     // ── Cards de canales (activo) ──────────────────
@@ -2531,7 +2549,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
 
     // ── Render completo desde el snapshot publicado ────────────────────────
-    function renderizarPanelCompleto(estadoVisual = null) {
+    function renderizarPanelCompleto(estadoVisual = null, refreshActive = true) {
     const main = document.getElementById('mainContent')
     if (!canalesVisiblesPanel().length) {main.innerHTML='<div class="empty-msg">No hay canales activos asignados.</div>';return}
     if (esPasivo && canalesVisiblesPanel().length > 1) {
@@ -2719,6 +2737,18 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       const dotLabelAct = estadoAct === 'inactivo' ? 'Canal inactivo' : estadoAct === 'campana' ? `Campaña: ${esc(campanaActiva[primerC.id])}` : 'Canal activo'
       const nombreDisplay = canalesVisiblesPanel().length > 1 ? `${primerC.nombre} +${canalesVisiblesPanel().length - 1}` : primerC.nombre
 
+      // No mostrar la vista anterior durante la primera lectura del panel activo.
+      const cargaInicial=usaPanelActivo&&!document.querySelector('.pa-sidebar');
+      let espera;
+      if(cargaInicial){
+        espera=document.createElement('div');
+        espera.setAttribute('role','status');
+        espera.className='sp';
+        espera.setAttribute('aria-label','Cargando panel');
+        main.before(espera);
+        main.setAttribute('aria-busy','true');
+        main.style.visibility='hidden';
+      }
       main.classList.add('pv-main')
       main.innerHTML = `
         <div class="pv-hero-title">
@@ -2791,17 +2821,43 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         </div>`
 
       // Un único render temporal: el período elegido es la fuente de verdad.
-      return new Promise((resolve, reject) => requestAnimationFrame(() => {
+      return new Promise((resolve, reject) => requestAnimationFrame(async () => {
         try {
           if (estadoVisual?.periodo) restaurarEstadoVisual(estadoVisual)
-          else window.pvSetPeriodo(document.querySelector('.pv-flt-btn.activo'))
+          else window.pvSetPeriodo(document.querySelector(usaPanelActivo?'.pv-flt-btn[data-dias="30"]':'.pv-flt-btn.activo'))
           if (misSlots.length) generarQRCanvases()
+          if (panelActivo) {
+            await import('../js/panel-activo.mjs?v=panel-2712').then(({mountActive}) => mountActive(supabase, {
+              uid:userId, name:nombreDisplay, monthColor:colorCohorteMes, propertyLink:linkQrCanonico, refreshData:refreshActive,
+              consultations:contactos.map(c=>({
+                id:c.id,persona_id:c.persona_id,nombre:c.nombre,fecha:c.fecha,estado:c.estado,origen:c.origen,canal_via:c.canal_via,
+                canal_ref:c.canal_ref,canal_id:refACanal[c.canal_ref]||canales.find(ca=>ca.codigo===c.canal_ref)?.id,
+                lote_id:c.lote_id,propiedad_id:c.propiedad_id,proyecto_slug:c.proyecto_slug,created_at:c.created_at,propiedad:c.propiedades?.titulo||proyImgs[c.proyecto_slug]?.nombre||c.proyecto_slug||''
+              }))
+            })).then(async onConfirmar => {
+              const {mountInmobiliaria} = await import('../js/panel-inmobiliaria/index.mjs?v=elegir-domicilio-22dic')
+              await mountInmobiliaria(supabase, {uid:userId,onConfirmar})
+            }).catch(() => {
+              const notice = document.createElement('p')
+              notice.textContent = 'No se pudo abrir la herramienta de la inmobiliaria. Actualizá antes de registrar solicitudes.'
+              main.prepend(notice)
+            })
+          }
           resolve()
         } catch (error) { reject(error) }
+        finally {
+          if(cargaInicial){espera.remove();main.removeAttribute('aria-busy');main.style.removeProperty('visibility')}
+        }
       }))
     }
     }
     const errorPrimerRender = error => {
+      const panel=document.getElementById('mainContent')
+      if(panel.getAttribute('aria-busy')==='true'){
+        panel.style.removeProperty('visibility')
+        panel.removeAttribute('aria-busy')
+        if(panel.previousElementSibling?.matches('.sp[role=status]'))panel.previousElementSibling.remove()
+      }
       console.error('[panel] No se pudo publicar la primera carga completa:', error)
       document.getElementById('mainContent').innerHTML = '<div class="empty-msg">Los datos se cargaron, pero el panel no pudo dibujarse completo. No se publicaron métricas parciales. Probá actualizar.</div>'
     }
@@ -4031,7 +4087,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       setEl('pvKpi1Sub', 'Entradas por QR o enlace en el período.')
       setEl('pvKpi2N',   qrP.toLocaleString('es-AR'))
       clearEl('pvKpi2Delta')
-      setEl('pvKpi2Sub', 'Escaneos desde QR físico en el período.')
+      setEl('pvKpi2Sub', usaPanelActivo?'Entradas registradas como QR.':'Escaneos desde QR físico en el período.')
       setEl('pvKpi3N',   cWebP.toLocaleString('es-AR'))
       clearEl('pvKpi3Delta')
       setEl('pvKpi3Sub', `${cManualP} manual${cManualP===1?'':'es'} · ${cDirectaP} directa${cDirectaP===1?'':'s'} separadas${cSinViaP ? ` · incluye ${cSinViaP} sin vía` : ''}.`)
@@ -4157,7 +4213,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
           </div>` : ''
 
         return `
-        <div class="slot-full-card${esActivo ? '' : ' slot-full-inactivo'}">
+        <div class="slot-full-card${esActivo ? '' : ' slot-full-inactivo'}" data-pa-prop="${esc(unidad.propiedadId)}" data-pa-ref="${esc(slot.id)}">
           <div class="slot-full-left">
             <div class="slot-full-img"${imgStyle ? ` style="${imgStyle}"` : ''}>
               <div class="slot-full-img-overlay"></div>
@@ -4479,7 +4535,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         slotLines.forEach((ln,i) => datasets.push({ label:ln.nombre, _seriesKey:ln.key, data:ln.data, order:10+i, borderColor:ln.color, borderWidth:1.4, tension:0.4, fill:false, cubicInterpolationMode:'monotone', spanGaps:true, pointRadius:0, pointHoverRadius:4, pointHoverBackgroundColor:ln.color, pointHoverBorderColor:'#fff', pointHoverBorderWidth:1.5, hidden: window._pvPanelHidden?.[ln.key] === true }))
         _pvPanelAct = new Chart(ctxAct, {
           type:'line', data:{labels, datasets},
-          options:{ responsive:true, maintainAspectRatio:false, animation:{duration:700,easing:'easeOutQuart'}, interaction:{mode:'index',intersect:false}, plugins:{ legend:{display:false}, tooltip:{ backgroundColor:'rgba(18,18,21,.96)', borderColor:'rgba(255,255,255,.12)', borderWidth:1, titleColor:'#fff', bodyColor:'rgba(255,255,255,.76)', titleFont:{size:11,weight:'600'}, bodyFont:{size:11}, displayColors:true, usePointStyle:true, padding:10, cornerRadius:8, callbacks:{ label(ctx){ return ` ${ctx.dataset.label}: ${Number(ctx.raw||0).toLocaleString('es-AR')}` } } } }, scales:{ x:{display:true,border:{display:false},grid:{display:false},ticks:{color:'rgba(255,255,255,.34)',maxTicksLimit:6,maxRotation:0,font:{size:9,family:'Inter'}}}, y:{beginAtZero:true,display:true,grace:'10%',border:{display:false},grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'rgba(255,255,255,.34)',precision:0,maxTicksLimit:4,font:{size:9,family:'Inter'}}} } }
+          options:{ responsive:true, layout:{padding:{right:document.body.classList.contains("pa-active")?10:0}}, maintainAspectRatio:false, animation:{duration:700,easing:'easeOutQuart'}, interaction:{mode:'index',intersect:false}, plugins:{ legend:{display:false}, tooltip:{ backgroundColor:'rgba(18,18,21,.96)', borderColor:'rgba(255,255,255,.12)', borderWidth:1, titleColor:'#fff', bodyColor:'rgba(255,255,255,.76)', titleFont:{size:11,weight:'600'}, bodyFont:{size:11}, displayColors:true, usePointStyle:true, padding:10, cornerRadius:8, callbacks:{ label(ctx){ return ` ${ctx.dataset.label}: ${Number(ctx.raw||0).toLocaleString('es-AR')}` } } } }, scales:{ x:{display:true,border:{display:false},grid:{display:false},ticks:{color:'rgba(255,255,255,.34)',maxTicksLimit:6,maxRotation:0,font:{size:9,family:'Inter'}}}, y:{beginAtZero:true,display:true,grace:'10%',border:{display:false},grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'rgba(255,255,255,.34)',precision:0,maxTicksLimit:4,font:{size:9,family:'Inter'}}} } }
         })
         // Leyenda interactiva del panel (solo slots; total y consultas siempre visibles)
         const legendHost = document.getElementById('pvPanelActLegend')
@@ -4736,6 +4792,11 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
     function panelRendimientoPeriodo(datos) {
       const unidades = unidadesTarjetaActiva()
+      if (usaPanelActivo) {
+        const cubiertos=new Set(unidades.flatMap(u=>[...u.codigos]))
+        const historicos=new Set([...datos.visitasAtribuibles,...datos.consultasAtribuibles].map(v=>v.canal_ref).filter(x=>x&&!cubiertos.has(x)))
+        if (historicos.size) unidades.push({nombre:'Otros códigos históricos',codigo:'',color:'#8a8a82',codigos:historicos})
+      }
       if (!unidades.length) return `
         <div class="pv-panel">
           <div class="pv-panel-head"><div>
@@ -4748,7 +4809,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         const scansDigitales = datos.visitasAtribuibles.filter(v => unidad.codigos.has(v.canal_ref)).length
         const slotConsWeb = datos.consultasAtribuibles.filter(c => contactoPerteneceUnidad(c, unidad, unidades)).length
         const conv = scansDigitales > 0 ? Number((slotConsWeb/scansDigitales*100).toFixed(1)) : 0
-        return { codigo: unidad.codigo, nombre: unidad.nombre, tipo:unidad.propiedadId?'Propiedad':'Canal general', color: unidad.color, scansDigitales, consultas: slotConsWeb, conv }
+        return { codigo: unidad.codigo, nombre: unidad.nombre, tipo:unidad.propiedadId?'Propiedad':usaPanelActivo?(unidad.codigo||'Histórico'):'Canal general', color: unidad.color, scansDigitales, consultas: slotConsWeb, conv }
       }).sort((a,b) => b.scansDigitales - a.scansDigitales || b.consultas - a.consultas)
       return `
         <div class="pv-panel">
@@ -4921,7 +4982,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
       const filas = contactosOrdenados.length
         ? contactosOrdenados.slice(0, limiteVisible).map(c => `
-          <tr>
+          <tr data-contacto-id="${esc(c.id)}">
             <td style="width:10px">${(c.estado||'nueva')==='nueva' ? '<div class="pv-dot-nueva"></div>' : ''}</td>
             <td class="pv-fecha">${fmt(c.created_at)}</td>
             <td>
@@ -5065,6 +5126,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
 
     function hayEdicionEnCurso() {
+      if (document.body.classList.contains('pa-active') && document.querySelector('.pa-dialog[open],#paWork [data-tool-form]')) return true
       const modal = document.getElementById('derModal')
       if (modal && !modal.hidden) return true
       return [...document.querySelectorAll('.reply-input')].some(el => el.value.trim())
@@ -5123,13 +5185,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         if (cursor) q = despuesDesc(q, 'created_at', cursor.created_at, 'id', cursor.id)
         return q
       }, fila => ({created_at:fila.created_at,id:fila.id})))
-      const cargarContactos = () => esPasivo ? cargarContactosPasivos() : cargarPorBloques('contactos', codigosFiltro, (refs, bloque) => cargarKeyset(`contactos [${bloque + 1}]`, (cursor, contar) => {
+      const cargarContactos = () => esPasivo ? cargarContactosPasivos() : cargarPorBloques('contactos', codigosFiltro, (refs, bloque) => cargarKeyset(`contactos [${bloque + 1}]`, lecturaInmobiliaria((cursor, contar, camposInmobiliaria) => {
         let q = supabase.from('contactos')
-          .select('id,created_at,fecha,nombre,mensaje,estado,origen,canal_ref,canal_via,propiedad_id,proyecto_slug,persona_id,fecha_cierre,propiedades(titulo)', { count: contar ? 'exact' : undefined })
+          .select('id,created_at,fecha,nombre,mensaje,estado,origen,canal_ref,canal_via,propiedad_id,proyecto_slug,'+(camposInmobiliaria?'lote_id,':'')+'persona_id,fecha_cierre,propiedades(titulo)', { count: contar ? 'exact' : undefined })
           .in('canal_ref', refs).order('created_at', {ascending:false}).order('id', {ascending:false}).limit(PAGE_SIZE)
         if (cursor) q = despuesDesc(q, 'created_at', cursor.created_at, 'id', cursor.id)
         return q
-      }, fila => ({created_at:fila.created_at,id:fila.id})))
+      }), fila => ({created_at:fila.created_at,id:fila.id})))
       const cargarCampanas = () => cargarPorBloques('campañas', idsNuevos, (ids, bloque) => cargarKeyset(`campañas [${bloque + 1}]`, (cursor, contar) => {
         let q = supabase.from('campanas_canales')
           .select('canal_id,campana_id,campanas(nombre,url_destino,activa,fecha_inicio,fecha_fin)', { count: contar ? 'exact' : undefined })
@@ -5151,13 +5213,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         if (cursor) q = q.gt('id', cursor.id)
         return q
       }, fila => ({id:fila.id}))) : Promise.resolve([])
-      const cargarProyectos = () => slugs.length ? cargarPorBloques('proyectos referenciados', slugs, (grupo, bloque) => cargarKeyset(`proyectos referenciados [${bloque + 1}]`, (cursor, contar) => {
+      const cargarProyectos = () => slugs.length ? cargarPorBloques('proyectos referenciados', slugs, (grupo, bloque) => cargarKeyset(`proyectos referenciados [${bloque + 1}]`, lecturaInmobiliaria((cursor, contar, camposInmobiliaria) => {
         let q = supabase.from('proyectos')
-          .select('id,slug,nombre,foto_portada', { count: contar ? 'exact' : undefined })
+          .select('id,slug,nombre,foto_portada'+(camposInmobiliaria?',ciudad':''), { count: contar ? 'exact' : undefined })
           .in('slug', grupo).order('id').limit(PAGE_SIZE)
         if (cursor) q = q.gt('id', cursor.id)
         return q
-      }, fila => ({id:fila.id}))) : Promise.resolve([])
+      }), fila => ({id:fila.id}))) : Promise.resolve([])
       const rpcTraza = esPasivo ? 'rpc_pasivo_trazabilidad_comercial_snapshot_v1' : 'rpc_activo_trazabilidad_comercial_snapshot_v1'
       const cargarTraza = () => cargarTrazabilidadSnapshot(rpcTraza)
 
@@ -5202,7 +5264,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       })
     }
 
-    function publicarSnapshot(snapshot, estado) {
+    function publicarSnapshot(snapshot, estado, refreshActive = true) {
       destruirVisualizaciones()
       canales = snapshot.canales
       codigos = canales.map(c => c.codigo)
@@ -5278,7 +5340,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       ;(estado.mensajesAbiertos || []).forEach(id => { if (idsVigentes.has(id)) mensajesAbiertos.add(id) })
       window._pvSlotHidden = estado.seriesOcultas || {}
       window._pvPanelHidden = estado.seriesPanelOcultas || {}
-      return renderizarPanelCompleto(estado)
+      return renderizarPanelCompleto(estado, refreshActive)
     }
 
     const capturarSnapshotPublicado = () => ({
@@ -5294,6 +5356,76 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       traza:filasTraza
     })
 
+    // El activo consulta métricas y cartera en un solo ciclo. El remontaje usa
+    // los datos ya leídos por el módulo y no dispara una lectura recursiva.
+    window.panelActivoCanal = {
+      puntos() {
+        const ids = new Set(canalesVisiblesPanel().map(c=>c.id))
+        return {referencias:misSlots.filter(r=>ids.has(r.canal_id)).map(r=>({
+          id:r.id,canal_id:r.canal_id,codigo:r.codigo,nombre:r.nombre,activo:r.activo,
+          propiedad_id:propiedadIdDeSlot(r),destino:r.destino
+        })),visitas,zonas:new Map(proyectosRows.map(p=>[p.slug,p.ciudad]))}
+      },
+      principal(canalId) {
+        if (!usaPanelActivo || !canalesVisiblesPanel().some(c => c.id === canalId)) return null
+        const r = canalesElegiblesParaDerivar().find(x => x.canal.id === canalId)?.principal
+        if (!r || !/^[\w-]+$/.test(r.codigo)) return null
+        return {id:r.id, canal_id:r.canal_id, codigo:r.codigo, destino:r.destino, url:linkQrCanonico(r.codigo)}
+      },
+      async principalVigente(punto) {
+        const mismo = () => {
+          const r = this.principal(punto.canal_id)
+          return r?.id === punto.id && r.codigo === punto.codigo && r.destino === punto.destino
+        }
+        if (!mismo()) return false
+        const [c,r] = await Promise.all([
+          supabase.from('canales').select('id,codigo').eq('id',punto.canal_id).eq('user_id',userId).eq('activo',true).maybeSingle(),
+          supabase.from('referencias').select('id,codigo,destino').eq('canal_id',punto.canal_id)
+            .eq('punto_tipo','principal').eq('codigo',punto.codigo).eq('activo',true).maybeSingle()
+        ])
+        return !c.error && !r.error && c.data?.codigo === punto.codigo && r.data?.id === punto.id &&
+          r.data.destino === punto.destino && mismo()
+      },
+      cuenta() {
+        return {correo:session.user.email}
+      },
+      async referenciaVigente(punto) {
+        if(!usaPanelActivo || slotActivoPorCodigo(punto.codigo)?.id!==punto.id)return false
+        const {data:r,error}=await supabase.from('referencias').select('id,codigo,canal_id,destino,activo')
+          .eq('id',punto.id).eq('canal_id',punto.canal_id).maybeSingle()
+        return !error && r?.activo===true && r.codigo===punto.codigo && r.destino===punto.destino
+      },
+      async descargarQR(punto, autorizar) {
+        if (!usaPanelActivo || typeof autorizar !== 'function') return false
+        const {id,codigo,canal_id,destino} = punto
+        const coincide = () => {
+          const slot = slotActivoPorCodigo(codigo)
+          return slot && slot.id === id && slot.canal_id === canal_id && slot.destino === destino
+        }
+        if (!coincide()) return false
+        return descargarPngQR(linkQrCanonico(codigo), `qr-${codigo}.png`,
+          { dark: '#000000', light: '#ffffff' }, async () => await autorizar() && coincide())
+      },
+      async prepararQR(id,codigo,canvas,width=144) {
+        if (!usaPanelActivo || slotActivoPorCodigo(codigo)?.id!==id) throw Error('Punto no disponible')
+        await QRCode.toCanvas(canvas,linkQrCanonico(codigo),{
+          width,margin:4,errorCorrectionLevel:'H',color:{dark:'#000000',light:'#ffffff'}
+        })
+        if (width !== 144) { canvas.style.removeProperty('width'); canvas.style.removeProperty('height') }
+      },
+      read: cargarSnapshotActualizado,
+      current: capturarSnapshotPublicado,
+      async apply(snapshot) {
+        const key=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+        if(key(snapshot)===key(capturarSnapshotPublicado()))return
+        const estado=capturarEstadoVisual(),previous=capturarSnapshotPublicado()
+        const restore=(await import('../js/panel-activo.mjs?v=panel-2712')).preserveActiveView()
+        try {await publicarSnapshot(snapshot,estado,false)}
+        catch(error){await publicarSnapshot(previous,estado,false);throw error}
+        finally {restore?.()}
+      }
+    }
+
     function mostrarErrorRefresco(error) {
       let aviso = document.getElementById('pvRefreshError')
       if (!aviso) {
@@ -5307,6 +5439,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
 
     window.actualizarPanelSeguro = async function({automatico = false} = {}) {
+      // El panel activo montado tiene su propio sondeo sin repintado ciego.
+      // El temporizador heredado conserva su comportamiento en los otros paneles.
+      if (document.body.classList.contains('pa-active')) {
+        if(automatico)return false
+        await (await import('../js/panel-activo.mjs?v=panel-2712')).refreshActivePanel()
+        return true
+      }
       if (refreshEnCurso) {
         refreshPendiente = true
         return false
@@ -5317,11 +5456,14 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       try {
         const snapshot = await cargarSnapshotActualizado()
         if (generacion !== refreshGeneration) return false
+        if (automatico && document.body.classList.contains('pa-active')) return false
         // Si el usuario empezó a editar durante la carga, se descarta esta
         // generación completa: nunca se pisa un borrador ni un modal abierto.
         if (hayEdicionEnCurso()) return false
         const estado = capturarEstadoVisual()
         const snapshotAnterior = capturarSnapshotPublicado()
+        const restaurarActivo = document.body.classList.contains('pa-active')
+          ? (await import('../js/panel-activo.mjs?v=panel-2712')).preserveActiveView() : null
         try {
           await publicarSnapshot(snapshot, estado)
         } catch (errorPublicacion) {
@@ -5331,6 +5473,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
             throw new Error(`Falló la publicación y también la restauración del panel: ${errorRestauracion?.message || errorRestauracion}`)
           }
           throw errorPublicacion
+        } finally {
+          restaurarActivo?.()
         }
         return true
       } catch (error) {
