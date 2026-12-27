@@ -4149,6 +4149,8 @@ export async function iniciarPiloto(supabase) {
     }
 
     window.actualizarPanelSeguro = async function({automatico = false} = {}) {
+      // Una carga fallida sólo debe salir del aviso al reintentar la página.
+      if (document.body.hasAttribute('data-error-panel')) return false
       // El panel activo montado tiene su propio sondeo sin repintado ciego.
       // El temporizador heredado conserva su comportamiento en los otros paneles.
       if (document.body.classList.contains('pa-active')) {

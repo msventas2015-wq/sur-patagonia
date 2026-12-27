@@ -1969,7 +1969,8 @@ sincronizarActividad();
     return opciones===previa?opciones:{...opciones,contacto:contactoPDF(p.canal_id)};
   };
   const refresh=createPanelRefresher({
-    canRefresh:alVolver=>document.visibilityState==='visible'&&!sesionCerrada&&!api.pending()&&
+    canRefresh:alVolver=>!document.body.hasAttribute('data-error-panel')&&
+      document.visibilityState==='visible'&&!sesionCerrada&&!api.pending()&&
       (alVolver?enPropiedades()&&!editandoFicha():!editing()&&Date.now()-lastInteraction>=120000),
     read:async()=>{
       const recovered=await api.recover();
@@ -3117,6 +3118,7 @@ sincronizarActividad();
   const interactionEvents=['pointerdown','keydown','scroll','focusin'];
   interactionEvents.forEach(type=>document.addEventListener(type,onInteraction,{capture:true,passive:true}));
   function enPropiedades(){
+    if(document.body.hasAttribute('data-error-panel'))return false;
     const revisandoPedidos=view==='herramientas'&&(tool==='zona'||tool==='material');
     return ready&&!sesionCerrada&&(view==='propiedades'||revisandoPedidos)&&!document.body.classList.contains('ld-active');
   }
