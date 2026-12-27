@@ -359,7 +359,7 @@ function actividadFiltros(s){
 }
 const desglose=t=>`<span class="viaqr">${t.qr} por QR</span><span class="vialink">${t.link} por enlace</span>${t.otra?`<span class="vianula">${t.otra} sin vía confirmada</span>`:''}`;
 const lectura=t=>num(t.e,'ingreso')+' · '+num(t.w,'consulta');
-function diario(ev,t){
+function diario(ev,t,estadisticas){
  const porDia=new Map();
  for(const e of ev){
    if(!porDia.has(e[0]))porDia.set(e[0],[]);
@@ -367,7 +367,7 @@ function diario(ev,t){
  }
  const filas=[...porDia].reverse().map(([d,items])=>({d,...resumenDigital(items)}));
  const incompleto=filas.some(t=>t.otra);
- return `<details class="diario"><summary>Ver días con actividad</summary><p class="conversionActual">Consultas por ingreso · ${t.e?(t.w/t.e*100).toLocaleString('es-AR',{maximumFractionDigits:1})+' %':'—'}</p><div class="tablaDias"><table>
+ return `<details class="diario"><summary>Ver días con actividad</summary>${estadisticas?'':`<p class="conversionActual">Consultas por ingreso · ${t.e?(t.w/t.e*100).toLocaleString('es-AR',{maximumFractionDigits:1})+' %':'—'}</p>`}<div class="tablaDias"><table>
  <thead><tr><th>Fecha</th><th>QR</th><th>Enlace</th>${incompleto?'<th>Sin vía</th>':''}<th>Ingresos</th><th>Consultas</th></tr></thead>
  <tbody>${filas.map(t=>`<tr><td>${date(t.d)}</td><td>${t.qr}</td><td>${t.link}</td>${incompleto?`<td>${t.otra}</td>`:''}<td>${t.e}</td><td>${t.w}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
@@ -392,6 +392,8 @@ export function montarGrafico(pan,eventos,s){
  const destinos=new Map();
  for(const r of ev)if(r[2]==='w')destinos.set(r[5],(destinos.get(r[5])||0)+1);
  const miCanal=s.canal;
+ // Una pestaña anterior puede cargar este módulo antes de actualizar el panel.
+ const estadisticas=miCanal&&typeof s.filaActividad==='function';
  const notasEscala=[];
  if(!miCanal&&ev.length)pan.querySelector('.rangoTexto').textContent+=' · '+porIntervalo;
  const resumen=[...destinos].sort((x,y)=>y[1]-x[1]).map(([texto,n])=>n+' '+(texto==='general'&&n>1?'generales':texto));
@@ -414,14 +416,14 @@ export function montarGrafico(pan,eventos,s){
  });
  for(const linea of series)lista.forEach((v,i)=>v[linea.llave]=linea.datos[i]||0);
  const opcionSerie=g=>`<button type="button" class="cv-serie" style="--cv-color:${g.color}" data-cv-serie="${esc(g.id)}" aria-pressed="${s.comparar.has(g.id)}"><span>${esc(g.nombre)}</span></button>`;
- const opciones=disponibles.length>1?`<details class="cv-comparar"><summary>Comparar ingresos por inmueble${series.length?' · '+series.length+' en el gráfico':''}</summary>
+ const opciones=disponibles.length>1?estadisticas?'<div id="inmoCompare"></div>':`<details class="cv-comparar"><summary>Comparar ingresos por inmueble${series.length?' · '+series.length+' en el gráfico':''}</summary>
    ${disponibles.length>8?'<input type="search" aria-label="Buscar inmueble para comparar" placeholder="Buscar inmueble">':''}
    <div class="cv-opciones">${disponibles.map(opcionSerie).join('')}</div><p hidden>Sin coincidencias</p></details>`:'';
- const seleccion=series.length?`<div class="cv-activos">${series.map(opcionSerie).join('')}</div>`:'';
- const total=`<div class="conteos" role="status"><div><div class="medida"><b>${t.e}</b> ${t.e===1?'ingreso':'ingresos'}</div><div class="vias">${desglose(t)}</div></div>
+ const seleccion=!estadisticas&&series.length?`<div class="cv-activos">${series.map(opcionSerie).join('')}</div>`:'';
+ const total=estadisticas?s.filaActividad(t,ev,leyenda):`<div class="conteos" role="status"><div><div class="medida"><b>${t.e}</b> ${t.e===1?'ingreso':'ingresos'}</div><div class="vias">${desglose(t)}</div></div>
  <div><div class="medida"><b>${t.w}</b> <span>${t.w===1?'consulta':'consultas'}${miCanal?'':`<span class="textoLargo">${t.w===1?' generada':' generadas'}</span>`}</span></div><div class="aclara">${desglosado?'Por QR y enlace':detalle||(miCanal?'Sin consultas en el período':'Desde este código')}</div></div></div>`;
  if(!ev.length){
-  out.innerHTML=`<div class="sinactividad" role="status"><h3>Sin ingresos ni consultas en estas fechas</h3>${ultimo?`<p>Última actividad el ${date(ultimo)}.</p>${btn('ampliar','Ver desde el inicio')}`:''}</div>`;return
+  out.innerHTML=`<div class="sinactividad" role="status"><h3>Sin ingresos ni consultas en estas fechas</h3>${ultimo?`<p>Última actividad el ${date(ultimo)}.</p>${btn('ampliar','Ver desde el inicio')}`:''}</div>${estadisticas?opciones:''}`;return
  }
  const coinciden=lista.every(x=>x.e===x.w);
  const conDato=lista.filter(x=>x.e||x.w);
@@ -430,9 +432,9 @@ export function montarGrafico(pan,eventos,s){
  const escalaVisible=miCanal?`<div class="cv-escala"><strong>${esc(porIntervalo)}</strong>${notasEscala.map(t=>' <span>'+esc(t)+'</span>').join('')}</div>`:'';
  out.innerHTML=total+escalaVisible+`<div class="chartArea" tabindex="0" role="group" aria-label="Ingresos y consultas por ${escala.toLowerCase()}. Usá las flechas para recorrer las fechas.">
  <svg class="curvas" aria-hidden="true"></svg><div class="lectura" role="status" hidden></div></div>
- <div class="spread pieGrafico"><div class="series">${leyenda('e','Ingresos')}${leyenda('w','Consultas')}</div><small>${coinciden?'Ambas series coinciden':''}</small></div>
- ${seleccion}${opciones}${destinosListado}${diario(ev,t)}`;
- const caja=out.querySelector('.chartArea');caja.serie={lista,escala,oculta:s.oculta,series,unica,extremos:!!miCanal};
+ ${estadisticas?(coinciden?'<small>Ambas series coinciden</small>':''):`<div class="spread pieGrafico"><div class="series">${leyenda('e','Ingresos')}${leyenda('w','Consultas')}</div><small>${coinciden?'Ambas series coinciden':''}</small></div>`}
+ ${seleccion}${opciones}${destinosListado}${diario(ev,t,estadisticas)}`;
+ const caja=out.querySelector('.chartArea');caja.serie={lista,escala,oculta:s.oculta,series,unica,estadisticas,extremos:!!miCanal};
  const observer=new ResizeObserver(()=>{if(caja.isConnected)graficar(caja)});
  graficar(caja);observer.observe(caja);
  return observer;
@@ -443,12 +445,25 @@ function graficar(caja){
  if(W<80||!n)return;
  const izq=30,der=W-29,base=H-31,alto=base-18;
  const max=Math.max(1,...lista.map(v=>Math.max(oculta==='e'?0:v.e,oculta==='w'?0:v.w,...series.map(ln=>v[ln.llave]))));
- const paso=[1,2,3,4,5,10,15,20,25,50,100].find(v=>v>=max/4)||Math.ceil(max/4),divs=Math.max(2,Math.ceil(max/paso));
- const toY=v=>base-v*alto/(divs*paso),toX=i=>n===1?(izq+der)/2:izq+i*(der-izq)/(n-1);
+ const canal=caja.serie.estadisticas;
+ let paso,divs,techo;
+ if(canal){
+   // Escala lineal desde cero. Conservar el margen superior de Evolución sin recortar máximos.
+   const unidad=Math.max(1,10**Math.floor(Math.log10(max/6)));
+   paso=unidad*[1,2,5,10].find(x=>x*unidad>=max/6);
+   divs=Math.max(2,Math.ceil((max-Math.min(.06*max,.28*paso))/paso));
+   techo=Math.max(max*1.08,divs*paso);
+ }else{
+   paso=[1,2,3,4,5,10,15,20,25,50,100].find(v=>v>=max/4)||Math.ceil(max/4);
+   divs=Math.max(2,Math.ceil(max/paso));
+   techo=divs*paso;
+ }
+ const toY=v=>base-v*alto/techo,toX=i=>n===1?(izq+der)/2:izq+i*(der-izq)/(n-1);
  const txt=(x,y,v,align='middle')=>`<text x="${x}" y="${y}" text-anchor="${align}">${v}</text>`;
- const linea=(x,y,x2,y2)=>`<path d="M${x} ${y}L${x2} ${y2}" stroke="rgba(255,255,255,.065)" />`;
+ const linea=(x,y,x2,y2)=>`<path d="M${x} ${y}L${x2} ${y2}" stroke="rgba(255,255,255,${canal ? .05 : .065})" />`;
  const salto=Math.max(1,Math.ceil((n-1)*(escala==='Mes'?78:59)/(der-izq)));
- let html=`<defs><linearGradient id="paRelleno" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#7aaeff" stop-opacity=".32"/><stop offset="1" stop-color="#7aaeff" stop-opacity="0"/></linearGradient></defs>`;
+ let html=canal?`<defs><linearGradient id="paRelleno" gradientUnits="userSpaceOnUse" x1="0" y1="${base-alto}" x2="0" y2="${base}"><stop stop-color="#7aaeff" stop-opacity=".72"/><stop offset=".45" stop-color="#7aaeff" stop-opacity=".34"/><stop offset="1" stop-color="#7aaeff" stop-opacity="0"/></linearGradient></defs>`
+  :`<defs><linearGradient id="paRelleno" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#7aaeff" stop-opacity=".32"/><stop offset="1" stop-color="#7aaeff" stop-opacity="0"/></linearGradient></defs>`;
  for(let k=0;k<=divs;k++){
   const y=toY(k*paso);html+=linea(izq,y,der,y)+txt(izq-12,y+4,k*paso,'end')
  }
@@ -469,15 +484,35 @@ function graficar(caja){
    const x=toX(lista.findIndex(v=>v.e||v.w));
    html+=`<line class="cv-guia" x1="${x}" x2="${x}" y1="${base-alto}" y2="${base}" stroke="#ffffff54" stroke-dasharray="4 4"/>`;
  }
+ // Interpolación cúbica monótona en intervalos equidistantes. Las pendientes
+ // se expresan en píxeles por intervalo. En extremos locales y mesetas valen cero.
+ function pendientes(ys){
+   const delta=ys.slice(1).map((y,i)=>y-ys[i]);
+   const m=ys.map((_,i)=>{
+     if(!i)return delta[0]||0;
+     if(i===ys.length-1)return delta[i-1];
+     const a=delta[i-1],b=delta[i];
+     return a*b>0?(a+b)/2:0;
+   });
+   delta.forEach((d,i)=>{
+     if(!d){m[i]=m[i+1]=0;return}
+     const norma=Math.hypot(m[i]/d,m[i+1]/d);
+     if(norma>3){const factor=3/norma;m[i]*=factor;m[i+1]*=factor}
+   });
+   return m;
+ }
  // Cada tramo queda acotado entre dos mediciones consecutivas, incluso cuando una es cero.
  for(const k of ['e',...series.map(x=>x.llave),'w']){
   if(oculta===k)continue;
   const ln=series.find(x=>x.llave===k),azul=k==='e',color=ln?ln.color:azul?'#7aaeff':'#e8c96a';
   let d=`M${toX(0)} ${toY(lista[0][k])}`,encimadas='';
   if(!caja.serie.unica){
+  const ys=lista.map(v=>toY(v[k])),m=canal?pendientes(ys):null;
   for(let j=1;j<n;j++){
-   const x1=toX(j-1),x2=toX(j),y1=toY(lista[j-1][k]),y2=toY(lista[j][k]),dif=(x2-x1)*.34;
-   const segmento=` C${x1+dif} ${y1},${x2-dif} ${y2},${x2} ${y2}`;
+   const x1=toX(j-1),x2=toX(j),avance=(x2-x1)*(canal?1/3:.34);
+   const segmento=canal
+     ?` C${x1+avance} ${ys[j-1]+m[j-1]/3},${x2-avance} ${ys[j]-m[j]/3},${x2} ${ys[j]}`
+     :` C${x1+avance} ${ys[j-1]},${x2-avance} ${ys[j]},${x2} ${ys[j]}`;
    d+=segmento;
    if(azul&&!oculta&&lista[j].e===lista[j].w&&lista[j-1].e===lista[j-1].w&&(lista[j].e||lista[j-1].e))encimadas+='M'+x1+' '+y1+segmento;
   }
@@ -508,12 +543,17 @@ function graficar(caja){
  const mostrar=i=>{
   actual=Math.max(0,Math.min(n-1,i));const v=lista[actual],x=toX(actual);
   regla.setAttribute('x1',x);regla.setAttribute('x2',x);regla.setAttribute('visibility','visible');
-  tip.innerHTML=`<strong>${v.fecha}</strong><div>${lectura(v)}</div><div class="vias">${desglose(v)}</div>${series.map(l=>`<div>${esc(l.nombre)} · ${v[l.llave]}</div>`).join('')}`;
-  tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x>W*.55?x-tip.offsetWidth-10:x+10))+'px'
+  if(canal){
+    tip.innerHTML=`<strong>${v.fecha}</strong><div>${lectura(v)}</div><div class="vias">${desglose(v)}</div><div class="cmp-lecturas">${series.map(l=>`<span style="--trazo:${l.color}">${esc(l.nombre)}<b>${v[l.llave]}</b></span>`).join('')}</div>`;
+    tip.scrollTop=0;tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x>W*.55?x-tip.offsetWidth:x))+'px'
+  }else{
+    tip.innerHTML=`<strong>${v.fecha}</strong><div>${lectura(v)}</div><div class="vias">${desglose(v)}</div>${series.map(l=>`<div>${esc(l.nombre)} · ${v[l.llave]}</div>`).join('')}`;
+    tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x>W*.55?x-tip.offsetWidth-10:x+10))+'px'
+  }
  };
  caja.onpointerleave=cerrar;caja.onblur=cerrar;caja.onfocus=()=>{if(!caja.matches(':focus-visible'))return;mostrar(actual)};
- caja.onpointermove=caja.onpointerdown=e=>mostrar(n===1?0:Math.round((e.clientX-caja.getBoundingClientRect().left-izq)/(der-izq)*(n-1)));
- caja.onkeydown=e=>{if(e.key==='Escape')cerrar();if(['ArrowRight','ArrowLeft','End','Home'].includes(e.key)){e.preventDefault();mostrar(e.key==='Home'?0:e.key==='End'?n-1:actual+(e.key==='ArrowLeft'?-1:1))}};
+ caja.onpointermove=caja.onpointerdown=e=>(!canal||!tip.contains(e.target))&&mostrar(n===1?0:Math.round((e.clientX-caja.getBoundingClientRect().left-izq)/(der-izq)*(n-1)));
+ caja.onkeydown=e=>{if(canal&&!tip.hidden&&tip.scrollHeight>tip.clientHeight&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();tip.scrollBy(0,e.key==='ArrowDown'?60:-60);return}if(e.key==='Escape')cerrar();if(['ArrowRight','ArrowLeft','End','Home'].includes(e.key)){e.preventDefault();mostrar(e.key==='Home'?0:e.key==='End'?n-1:actual+(e.key==='ArrowLeft'?-1:1))}};
 }
 
 export function control(action,id,label,cl='btn',titulo='',attrs=''){

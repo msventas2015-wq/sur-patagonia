@@ -2,7 +2,7 @@ import {leerLotesAsignados,tituloLote} from './panel-inmobiliaria/tablero.mjs';
 import {hcEstado,hcAbrir,hcRango,gestionAgencia,textoAgencia,identidadCanal,resumenCanal,puntosCanal,renderCanal,renderConsultasCanal} from './panel-inmobiliaria/canal.mjs';
 import {letraConsulta,panelAPI, errorText, qaPanel} from './panel-activo-api.mjs';
 import {renderRecorrido} from './panel-activo-recorrido.mjs';
-import * as pd from './panel-inmobiliaria/propiedades.mjs';
+import * as pd from './panel-inmobiliaria/propiedades.mjs?v=canal-2712';
 import {fichaVenta,gruposFicha,montarFicha} from './panel-inmobiliaria/ficha.mjs';
 import {montarPerfil} from './panel-inmobiliaria/perfil.mjs';
 import {montarGaleria} from './panel-inmobiliaria/galeria.mjs';
@@ -182,7 +182,7 @@ function classify(el) {
   const t=$('.pv-sec-titulo',el)?.textContent||'';
   if(el.classList.contains('pv-hero-title')) return 'hero';
   if(el.classList.contains('pv-kpi-grid')) return 'kpis';
-  if(el.id==='paDigitalActivity') return 'actividad';
+  if(el.id==='paDigitalActivity'||el.id==='aporte') return 'actividad';
   if(el.id==='pvPanelesActivosHost') return 'detalle';
   if(el.classList.contains('pv-impact-grid')) return 'trayectoria';
   if(el.classList.contains('pv-activo-recorrido-sec')) return 'recorrido';
@@ -576,7 +576,7 @@ export function elegirMesIngreso(ficha,mes,hoy=pd.hoyAR()){
 function createPanel(client,uid,name,monthColor=()=> '#8a8a82',propertyLink) {
   const api=panelAPI(client,uid);
   let view='cartera', tab='', group='Todas', data={casos:[],tareas:[],pedidos:[],eventos:[],catalogo:[],canales:[],perfiles:[],historia:[],marca:[],crm_historia:[],notas_consulta:[]};
-  let detailProfile='',detailProperty='',selectedInterest='',phaseFilter='',clientReturn='',propertyActivityHome=null;
+  let detailProfile='',detailProperty='',selectedInterest='',phaseFilter='',clientReturn='';
   let detailDevelopment='',carteraY=0,fichaY=0,regresoCartera=false;
   let turnoAgenda='todos';
   const hilosPlegados=new Set();
@@ -629,28 +629,117 @@ function createPanel(client,uid,name,monthColor=()=> '#8a8a82',propertyLink) {
 
   const compararActivos=new Set(),fechasHistoria={canal:true,comparar:compararActivos,oculta:''};
   let observadorMC;
-  function seriesEntrada(){
+  const pct=(c,n)=>n?((c/n)*100).toLocaleString('es-AR',{maximumFractionDigits:1})+' %':'—';
+  const desglosa=items=>{
+   const ee=items.filter(x=>x[2]==='e'),cc=items.filter(x=>x[2]==='w');
+   const via=(xs,k)=>xs.filter(x=>x[3]===k).length;
+   return {e:ee.length,c:cc.length,qe:via(ee,'qr'),qc:via(cc,'qr'),le:via(ee,'link'),lc:via(cc,'link'),cc,ratio:ee.length?cc.length/ee.length:null};
+  };
+  let ordenMC='e',signoMC=-1;
+  const abiertasMC=new Set();
+  function rendimiento(refs,ev){
+   const punto=filtroCanal.codigo;
+   const eventos=pd.periodoDigital(ev,fechasHistoria).ev;
+   const rows=refs.filter(r=>!punto||punto===r.codigo).map(r=>({...r,...desglosa(eventos.filter(x=>x[1]===r.codigo))}));
+   rows.sort((a,b)=>a[ordenMC]===null&&b[ordenMC]!==null?1:b[ordenMC]===null&&a[ordenMC]!==null?-1:signoMC*(a[ordenMC]-b[ordenMC])||b.e-a.e||b.c-a.c);
+   const cabeza=(k,t)=>'<th scope="col" aria-sort="'+(ordenMC===k?(signoMC<0?'descending':'ascending'):'none')+'"><button type="button" data-order="'+k+'">'+t+(ordenMC===k?(signoMC<0?' ↓':' ↑'):'')+'</button></th>';
+   const vias=(a,b,total)=>'<span class="r-qr">'+a+' QR</span><span class="r-link">'+b+' '+(b===1?'enlace':'enlaces')+'</span>'+(total>a+b?'<span>'+(total-a-b)+' sin vía confirmada</span>':'');
+   function linea(x){
+     const objetos=new Map();
+     x.cc.forEach(r=>objetos.set(r[5],(objetos.get(r[5])||0)+1));
+     const breakdown=[...objetos.entries()].sort((a,b)=>b[1]-a[1]).map(([n,c])=>'<li><span>'+esc(n)+'</span><b>'+c+'</b></li>').join('');
+     const open=abiertasMC.has(x.codigo);
+     const id='exp'+refs.findIndex(r=>r.codigo===x.codigo);
+     return '<tr class="r-main"><th scope="row"><button type="button" data-open="'+esc(x.codigo)+'" aria-controls="'+id+'" aria-expanded="'+open+'"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>'+esc(x.nombre)+'<small>'+(x.activo?esc(x.tipo):'Inactivo · Histórico')+'</small></span></button></th><td>'+x.e+'</td><td>'+x.c+'</td><td>'+pct(x.c,x.e)+'</td></tr>'+
+     '<tr id="'+id+'" class="r-sub" '+(open?'':'hidden')+'><td colspan="4"><div class="r-split"><div><h4>Por dónde entraron</h4><p>'+vias(x.qe,x.le,x.e)+'</p><h4>Origen de las consultas</h4><p>'+vias(x.qc,x.lc,x.c)+'</p></div><div><h4>Qué consultaron</h4>'+(breakdown?'<ul>'+breakdown+'</ul>':'<p>Sin consultas digitales en el período.</p>')+'</div></div></td></tr>';
+   }
+
+   const panel=$('#aporte');
+   panel.hidden=Boolean(punto)||!eventos.length;
+   if(panel.hidden){panel.innerHTML='';return}
+   const abierto=$('details',panel)?.open;
+   panel.innerHTML='<details'+(abierto?' open':'')+'><summary>Rendimiento por punto de entrada</summary>'+
+   '<table><thead><tr><th scope="col">Punto de entrada</th>'+cabeza('e','Entradas')+cabeza('c','Consultas')+cabeza('ratio','Conversión')+'</tr></thead><tbody>'+rows.map(linea).join('')+'</tbody></table>'+
+   '<p class="r-note">Conversión = consultas digitales ÷ entradas. Sin entradas se muestra un guion.</p></details>';
+  }
+
+  // El mismo período alimenta la cabecera, la curva y la tabla. Sin repetir los totales de cartera.
+  function filaActividad(t,registros,leyenda){
+   const {qe,qc,le,lc}=desglosa(registros);
+   const vias=(n,k,l)=>'<span class="vias"><span class="viaqr">'+k+' por QR</span><span class="vialink">'+l+' por enlace</span>'+(n>k+l?'<span>'+(n-k-l)+' sin vía confirmada</span>':'')+'</span>';
+   return '<div class="resumen-vias"><div>'+leyenda('e','Ingresos')+vias(t.e,qe,le)+'</div><div>'+leyenda('w','Consultas')+vias(t.w,qc,lc)+'</div><div class="tasa"><span>Conversión</span><strong>'+pct(t.w,t.e)+'</strong>'+(t.e?'':'<small>Sin entradas</small>')+'</div></div>';
+  }
+  const filtrosInmo={texto:'',tipo:'',abierto:true};
+  const limpioInmo=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
+  const tipoInmo=x=>x.tipo==='Desarrollo'?'Loteo':x.tipo;
+  const coincideInmo=x=>{
+   const clave=limpioInmo([x.nombre,x.localidad,tipoInmo(x)+'s',x.tipo+'s'].join(' '));
+   return (!filtrosInmo.tipo||x.tipo===filtrosInmo.tipo)&&limpioInmo(filtrosInmo.texto).split(/\s+/).every(t=>clave.includes(t));
+  };
+  function actualizarListaInmo(){
+   const host=$('#inmoCompare');if(!host)return;
+   const todos=fechasHistoria.disponibles;
+   const marcados=fechasHistoria.comparar;
+   const visibles=todos.filter(coincideInmo);
+   const incluidos=new Set(visibles.map(r=>r.id));
+   const lista=$('.cv-opciones',host);
+   for(const b of $$('[data-cv-serie]',lista)){
+    b.hidden=!incluidos.has(b.dataset.cvSerie);
+    b.setAttribute('aria-pressed',String(marcados.has(b.dataset.cvSerie)));
+   }
+   for(const b of $$('[data-inmo-tipo]',host))b.setAttribute('aria-pressed',String(filtrosInmo.tipo===b.dataset.inmoTipo));
+   const total=incluidos.size,agrupados=total>0&&visibles.every(x=>marcados.has(x.id));
+   const enUso=marcados.size;
+   const multi=$('[data-inmo-todos]',host);
+   multi.hidden=!total;
+   multi.textContent=(agrupados?'Quitar ':'Seleccionar ')+total;
+   multi.setAttribute('aria-label',(agrupados?'Quitar ':'Seleccionar ')+total+(total===1?' resultado':' resultados'));
+   $('[data-inmo-limpiar]',host).hidden=!filtrosInmo.texto;
+   $('[data-inmo-vaciar]',host).hidden=!enUso||agrupados&&total===enUso;
+   $('.empty-cmp',host).hidden=!!total;
+   lista.hidden=!total;
+   $('.cmp-total',host).textContent=enUso?enUso+' en el gráfico':'';
+   $('.cmp-status',host).textContent=total+(total===1?' resultado. ':' resultados. ')+enUso+' en el gráfico.';
+  }
+  function montarComparador(entradas){
+   const host=$('#inmoCompare');if(!host)return;
+   const opciones=fechasHistoria.disponibles,sel=fechasHistoria.comparar;
+   const campo=opciones.length>8;
+   if(!campo)filtrosInmo.texto='';
+   const elegidos=opciones.filter(g=>sel.has(g.id));
+   const el=(x,leyenda=false)=>{
+    const marcada=sel.has(x.id),id=esc(x.id),nombre=esc(x.nombre);
+    const sinDatos=!entradas.get(x.codigo);
+    return '<button type="button" class="cv-serie" style="--cv-color:'+x.color+'" data-cv-serie="'+id+'" aria-pressed="'+marcada+'" aria-label="'+(leyenda?'Quitar ':'')+nombre+(sinDatos?' · Sin ingresos':'')+'"><span>'+nombre+(sinDatos?'<small>Sin ingresos</small>':'')+'</span></button>';
+   };
+   const tipos=[['','Todos'],['Propiedad','Propiedades'],['Desarrollo','Loteos']];
+   host.innerHTML='<details class="cv-comparar"'+(filtrosInmo.abierto?' open':'')+'><summary>Comparar ingresos por inmueble <span class="cmp-total"></span></summary>'+
+   '<div class="cmp-tools">'+(campo?'<div class="cmp-field"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" aria-label="Buscar inmueble para comparar" placeholder="Buscar por nombre o localidad" autocomplete="off" aria-controls="opcionesInmo" value="'+esc(filtrosInmo.texto)+'"><button type="button" data-inmo-limpiar aria-label="Borrar búsqueda" hidden>×</button></div>':'')+
+   '<div class="cmp-tipos" role="group" aria-label="Tipo de inmueble">'+tipos.map(([v,t])=>'<button type="button" data-inmo-tipo="'+v+'">'+t+'</button>').join('')+'</div>'+
+   '<div class="cmp-group"><button type="button" data-inmo-todos></button><button type="button" data-inmo-vaciar hidden>Quitar selección</button></div></div>'+
+   '<div class="cmp-status" role="status" aria-live="polite" aria-atomic="true"></div>'+
+   '<div id="opcionesInmo" class="cv-opciones" role="group" aria-label="Inmuebles asignados">'+opciones.map(x=>el(x)).join('')+'</div>'+
+   '<div class="empty-cmp" hidden>Sin coincidencias.<button type="button" data-inmo-reiniciar>Ver todos los inmuebles</button></div></details>'+
+   (elegidos.length?'<div class="cv-activos" role="group" aria-label="Inmuebles en el gráfico">'+elegidos.map(x=>el(x,true)).join('')+'</div>':'');
+   const d=$('details',host);
+   d.ontoggle=()=>{if(d.isConnected)filtrosInmo.abierto=d.open};
+   actualizarListaInmo();
+  }
+  function seriesEntrada(refs,zonas){
     const general=new Map();
-    for(const p of puntosActuales()){
-      const id=p.propiedad_id||p.slug||p.codigo;
-      if(!general.has(id))general.set(id,{id,nombre:p.nombre||p.codigo,codigos:new Set()});
-      general.get(id).codigos.add(p.codigo);
+    // Sólo asignaciones vigentes. Los puntos generales e inactivos siguen en el historial.
+    for(const p of refs){
+      if(!p.compartir||!p.activo||(!p.propiedad_id&&!p.slug))continue;
+      const id=String(p.id);
+      const localidad=p.slug?zonas?.get(p.slug):data.catalogo.find(c=>c.id===p.ficha&&c.canal_id===p.canal_id)?.ciudad;
+      general.set(id,{id,nombre:p.nombre||p.codigo,tipo:p.tipo,localidad,codigo:p.codigo,codigos:new Set([p.codigo])});
     }
     for(const key of compararActivos)if(!general.has(key))compararActivos.delete(key);
-    const paleta=['#ff4088','#ccff00','#8820c0','#ff9500','#8e1f63','#7dff36','#ff6830','#00c8ff','#d030c0','#ffd428','#c890f0','#00ffd5','#ff4a5a','#9d4eff','#eaff5c','#b840e0','#00e676','#ff6bd6','#ff3d3d','#14e6e6','#0097a7','#155e5e','#ff6d00','#d4a017','#e574a0'];
- const usados=[];
- const seriesCartera=[...general.values()].sort((x,y)=>x.nombre.localeCompare(y.nombre,'es')).map((g,i)=>{
-
-   const libres=paleta.filter(c=>!usados.includes(c));
-   const usadosCerca=usados.slice(-2);
-   const dist=c=>Math.min(440,...usadosCerca.map(d=>Math.hypot(...[1,3,5].map(k=>parseInt(c.slice(k,k+2),16)-parseInt(d.slice(k,k+2),16)))));
-   const color=libres.sort((x,y)=>dist(y)-dist(x))[0]||paleta[i%paleta.length];
-   const trazo=['','7 3','2 3'][Math.min(2,usados.filter(c=>c===color).length)];
-   usados.push(color);
-   return {...g,color,trazo};
- });
- return seriesCartera;
-}
+    const paleta=["#0097a7","#c890f0","#9d4eff","#ff4a5a","#ee92bd","#bcdf63","#fa9666","#00d1e8","#f5b3ff","#f67383","#94ceff","#ffc163","#58d4ae","#f878bf","#a8a1ff","#97e89e","#e08854","#87c7ff","#e7ceb5"];
+    return [...general.values()].sort((x,y)=>x.nombre.localeCompare(y.nombre,'es')).map((g,i)=>({
+      ...g,color:paleta[i%paleta.length],trazo:['','7 3','2 3'][Math.floor(i/paleta.length)%3]
+    }));
+  }
 function sincronizarActividad(){
  const {a,b}=hcRango();
  Object.assign(fechasHistoria,{period:a?'own':'all',from:a,to:b});
@@ -663,18 +752,21 @@ sincronizarActividad();
     if(!wrap){
       wrap=document.createElement('div');wrap.id='actividadCanal';
       contenedor.querySelector('summary').after(wrap);
-      wrap.insertAdjacentHTML('afterend','<h3 class="pa-historico-total">Conversión de todos los puntos <small></small></h3>');
     }
     const fechasMC=fechasHistoria;
-    const rango=sincronizarActividad();
-    const etiqueta=hcEstado.periodo==='own'
-      ? [rango.a,rango.b].map(d=>d.split('-').reverse().join('/')).join(' – ')
-      : $('[data-hc-periodo]').selectedOptions[0].textContent;
-    contenedor.querySelector('.pa-historico-total small').textContent=etiqueta;
-    window.panelActivoCanal.aplicarPeriodo(rango,hcEstado.periodo==='today',etiqueta);
-    const refs=puntosActuales(),{visitas}=window.panelActivoCanal.puntos();
+    sincronizarActividad();
+    const refs=puntosActuales(),{visitas,zonas}=window.panelActivoCanal.puntos();
     const ev=refs.flatMap(p=>pd.actividadDigital({...p,compartir:true},visitas,channelConsultations,{nombrarDestino:true,lotes:data.lotes_asignados||[]})).sort((a,b)=>a[0].localeCompare(b[0])||a[4].localeCompare(b[4]));
  const punto=refs.find(x=>x.codigo===codigo);
+ if(codigo&&!punto){
+   // La asignación dejó de estar disponible mientras el filtro estaba abierto.
+   contenedor.hidden=true;
+   wrap.replaceChildren();
+   const tabla=$('#aporte');
+   tabla.hidden=true;
+   tabla.replaceChildren();
+   return;
+ }
  const escogidos=punto?ev.filter(x=>x[1]===codigo):ev;
  // Desde el inicio usa el mismo horizonte digital del canal aunque el punto se active después.
  if(punto&&fechasMC.period==='all'&&ev.length){
@@ -685,50 +777,95 @@ sincronizarActividad();
    salto.insertAdjacentHTML('beforeend','<button type="button" class="pa-text-link" id="irActividad">Ver ingresos y consultas por fecha ↓</button>');
    salto.querySelector('#irActividad').onclick=()=>{contenedor.open=true;wrap.scrollIntoView({block:'start'});};
  }
- const render=()=>{
-  const focoAnterior=wrap.contains(document.activeElement)?document.activeElement?.dataset.pd:null;
-  const abiertos=Array.from(wrap.querySelectorAll('details[open]')).map(e=>e.classList[0]);
-
-  fechasMC.disponibles=!punto?seriesEntrada():[];
-  contenedor.querySelector('summary').textContent='Actividad digital · '+(punto?.nombre||'todos los puntos');
-  wrap.innerHTML='<div class="pd" id="localActivity">'+pd.panelDigital({eventos:escogidos,punto:{compartir:true},name:punto?.nombre||name},fechasMC)+'</div>';
-  const dibujo=()=>{const pan=wrap.querySelector('.digital');if(pan){observadorMC?.disconnect();observadorMC=pd.montarGrafico(pan,escogidos,fechasMC);
-    {
-      for(const e of wrap.querySelectorAll('details'))if(abiertos.includes(e.classList[0]))e.open=true;
-      if(focoAnterior)wrap.querySelector('[data-pd="'+CSS.escape(focoAnterior)+'"]')?.focus({preventScroll:true});
-    }}};
-
-  wrap.oninput=e=>{
-    if(!e.target.matches('.cv-comparar input'))return;
-    const normal=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-    const labels=[...wrap.querySelectorAll('.cv-opciones button')];
-    labels.forEach(el=>el.hidden=!normal(el.innerText||el.textContent).includes(normal(e.target.value)));
-    wrap.querySelector('.cv-comparar p').hidden=labels.some(el=>!el.hidden);
-  };
-  wrap.onclick=e=>{
-    const opt=e.target.closest('[data-cv-serie]');
-    if(opt){
-      const key=opt.dataset.cvSerie,ref=opt.closest('.cv-comparar')?'.cv-opciones':'.cv-activos';
-      const buscador=wrap.querySelector('.cv-comparar input')?.value||'';
-      const pos=wrap.querySelector('.cv-opciones')?.scrollTop||0;
-      const y=wrap.querySelector('.chartArea')?.getBoundingClientRect().top||0;
-      compararActivos.has(key)?compararActivos.delete(key):compararActivos.add(key);
-      render();
-      requestAnimationFrame(()=>{
-        const input=wrap.querySelector('.cv-comparar input');
-        if(input){input.value=buscador;input.dispatchEvent(new Event('input',{bubbles:true}));}
-        const grupo=wrap.querySelector('.cv-opciones');
-        if(grupo)grupo.scrollTop=pos;
-        const foco=wrap.querySelector(ref+' [data-cv-serie="'+CSS.escape(key)+'"]')||wrap.querySelector('.cv-comparar summary');
-        foco?.focus({preventScroll:true});
-        const chart=wrap.querySelector('.chartArea');if(chart)window.scrollBy(0,chart.getBoundingClientRect().top-y);
-      });return;
+    fechasMC.disponibles=punto?[]:seriesEntrada(refs,zonas);
+    fechasMC.filaActividad=filaActividad;
+    function actividad(soloGrafico=false){
+     const box=wrap,p=punto,cfg=fechasMC;
+     const abiertos=$$('details[open]',box).map(x=>x.classList[0]);
+     const anterior=$('.cv-comparar',box);
+     if(anterior)filtrosInmo.abierto=anterior.open;
+     const desplazamiento=$('.cv-opciones',box)?.scrollTop||0;
+     $('#paDigitalActivity summary').textContent='Actividad digital · '+(p?.nombre||'todos los puntos');
+     const eventos=escogidos;
+     box.innerHTML='<div class="pd" id="localActivity">'+pd.panelDigital({punto:{compartir:true},name:p?.nombre||identidadCanal(data).nombre||name},cfg)+'</div>';
+     observadorMC?.disconnect();
+     observadorMC=pd.montarGrafico($('.digital',box),eventos,cfg);
+     const porInmueble=new Map();
+     for(const r of pd.periodoDigital(eventos,cfg).ev)if(r[2]==='e')porInmueble.set(r[1],1+(porInmueble.get(r[1])||0));
+     montarComparador(porInmueble);
+     $$('details:not(.cv-comparar)',box).forEach(x=>x.open=abiertos.includes(x.classList[0]));
+     const lista=$('.cv-opciones',box);if(lista)lista.scrollTop=desplazamiento;
+     if(!soloGrafico)rendimiento(refs,ev);
     }
-    const b=e.target.closest('[data-pd]');if(!b)return;const [a,key]=b.dataset.pd.split(':');if(a==='serie')fechasMC.oculta=key===fechasMC.oculta?'':key;else if(a==='ampliar'){{document.querySelector('[data-hc-reset]')?.click();return}fechasMC.period='all';}else if(a==='refresh')return refresh();else return;render()};
-  requestAnimationFrame(dibujo);
- };
- render()
-}
+
+    const panelGrafico=wrap;
+    function filtrarComparador(){
+     actualizarListaInmo();
+     const lista=$('#opcionesInmo');if(lista)lista.scrollTop=0;
+    }
+    panelGrafico.oninput=e=>{
+     if(!e.target.matches('.cmp-field input'))return;
+     filtrosInmo.texto=e.target.value;filtrarComparador();
+    };
+    panelGrafico.onkeydown=e=>{
+     if(!e.target.matches('.cmp-field input'))return;
+     if(e.key==='Escape'&&e.target.value){
+      e.preventDefault();e.target.value=filtrosInmo.texto='';filtrarComparador();return;
+     }
+     const filas=$$('#opcionesInmo button:not([hidden])');
+     if(e.key==='ArrowDown'&&filas.length){e.preventDefault();filas[0].focus()}
+     if(e.key==='Enter'&&filas.length===1){
+      e.preventDefault();filas[0].click();
+      const input=$('.cmp-field input');input?.focus({preventScroll:true});input?.select();
+     }
+    };
+    panelGrafico.onclick=e=>{
+     const b=e.target.closest('button');if(!b)return;
+     const key=b.dataset.cvSerie,sel=fechasHistoria.comparar;
+     const input=$('.cmp-field input');
+     let focus;
+     if(b.hasAttribute('data-inmo-tipo')){
+       filtrosInmo.tipo=b.dataset.inmoTipo;filtrarComparador();return;
+     }else if(b.hasAttribute('data-inmo-limpiar')||b.hasAttribute('data-inmo-reiniciar')){
+       if(b.hasAttribute('data-inmo-reiniciar'))filtrosInmo.tipo='';
+       filtrosInmo.texto='';if(input)input.value='';filtrarComparador();
+       (input||$('.cmp-tipos button')).focus({preventScroll:true});return;
+     }else if(b.hasAttribute('data-inmo-vaciar')){
+       sel.clear();focus='[data-inmo-todos]:not([hidden])';
+     }else if(b.hasAttribute('data-inmo-todos')){
+       const ids=fechasHistoria.disponibles.filter(coincideInmo).map(x=>x.id);
+       const quitar=ids.every(id=>sel.has(id));
+       for(const id of ids)quitar?sel.delete(id):sel.add(id);
+       focus='[data-inmo-todos]';
+     }else if(key){
+       sel.has(key)?sel.delete(key):sel.add(key);
+       focus=b.closest('.cv-comparar')?'#opcionesInmo [data-cv-serie="'+CSS.escape(key)+'"]':'.cv-activos button';
+     }else if(b.dataset.pd){
+       const [accion,k]=b.dataset.pd.split(':');
+       if(accion==='ampliar')return $('[data-hc-reset]')?.click();
+       if(accion==='serie')fechasHistoria.oculta=fechasHistoria.oculta===k?'':k;
+       if(accion==='refresh')return refresh();
+       focus='[data-pd="'+b.dataset.pd+'"]';
+     }else return;
+     const y=$('.chartArea',wrap)?.getBoundingClientRect().top;
+     actividad(true);
+     ($(focus,wrap)||$('.cv-comparar summary',wrap))?.focus({preventScroll:true});
+     if(y!=null&&$('.chartArea',wrap))window.scrollBy(0,$('.chartArea',wrap).getBoundingClientRect().top-y);
+    };
+    $('#aporte').onclick=e=>{
+     const b=e.target.closest('button');if(!b)return;
+     if(b.dataset.open){
+      const key=b.dataset.open;
+      if(abiertasMC.has(key))abiertasMC.delete(key);else abiertasMC.add(key);
+      b.setAttribute('aria-expanded',String(abiertasMC.has(key)));
+      document.getElementById(b.getAttribute('aria-controls')).hidden=!abiertasMC.has(key);
+     }else if(b.dataset.order){
+      signoMC=ordenMC===b.dataset.order?-signoMC:-1;
+      ordenMC=b.dataset.order;rendimiento(refs,ev);$('[data-order="'+ordenMC+'"]').focus({preventScroll:true});
+     }
+    };
+    actividad();
+  }
  document.addEventListener('click',e=>{
    const b=e.target.closest('[data-neo-ir],[data-neo-ampliar]');
    if(!b)return;
@@ -1025,12 +1162,6 @@ sincronizarActividad();
     const canvas=$('#mcQR');
     const punto=puntosActuales().find(p=>p.codigo===filtroCanal.codigo);
     if(!punto)return;
-    const tarjeta=document.getElementById('slot-chart-'+punto.id)?.closest('.slot-full-card');
-    const grafico=tarjeta?.querySelector('.slot-full-right');
-    if(grafico){
-      propertyActivityHome=tarjeta;
-      $('#paPropertyChart')?.append(grafico);
-    }
     if(!canvas||!punto.compartir)return;
     window.panelActivoCanal.prepararQR(punto.id,punto.codigo,canvas).then(()=>{
       if(canvas.isConnected)$('#paWork [data-action="mc_descargar"]').disabled=false;
@@ -1842,7 +1973,7 @@ sincronizarActividad();
   const entryKey='sp-panel-entrada-v3:'+uid;
   try {const saved=localStorage.getItem(entryKey);if(views[saved])view=saved;else if(saved==='evolucion')view='cartera';}catch{}
   tab=tabs[view]?.[0]||'';
-  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css';
+  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css?v=canal-2712';
   const estilosListos=new Promise(resolve=>{
     stylesheet.onload=()=>resolve(true);
     stylesheet.onerror=()=>resolve(false);
@@ -1874,14 +2005,6 @@ sincronizarActividad();
   document.addEventListener('click',e=>{if(e.target.closest('#paWork,[data-pa-action]'))action(e);});
   client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session?.user?.id&&session.user.id!==uid){sesionCerrada=true;data={casos:[],tareas:[],pedidos:[],eventos:[],catalogo:[],canales:[],perfiles:[],historia:[],marca:[],crm_historia:[],notas_consulta:[]};modal.close();location.replace('/colaboradores/login.html');}});
 
-  function ubicarPeriodo(desde,hasta){
-    if(!desde||!hasta)return;
-    const barra=$('.pv-periodo-bar-hero',desde),fechas=$('.pv-flt-custom',desde);
-    if(!barra)return;
-    const inicio=hasta.querySelector(':scope > summary')?.nextElementSibling||hasta.firstElementChild;
-    if(inicio!==barra)hasta.insertBefore(barra,inicio);
-    if(fechas&&barra.nextElementSibling!==fechas)barra.after(fechas);
-  }
   function attach() {
     const main=$('#mainContent');
     [...main.children].forEach(el=>el.dataset.paBlock=classify(el));
@@ -1896,10 +2019,8 @@ sincronizarActividad();
     if(legacy)legacy.innerHTML=legacy.innerHTML.replace('Oportunidades de comisión vinculadas a tu actividad comercial.','Consultas atribuidas a tu canal.');
     let activity=$('#paDigitalActivity',main);
     if(!activity){activity=document.createElement('details');activity.open=true;activity.id='paDigitalActivity';activity.className='pa-digital pa-card';activity.dataset.paBlock='actividad';activity.innerHTML='<summary>Actividad digital · todos los puntos</summary>';main.append(activity);}
-    $$('[data-pa-block="kpis"],[data-pa-block="evolucion"]',main).forEach(e=>activity.append(e));
-    ubicarPeriodo(hero,activity);
+    if(!$('#aporte',main))activity.insertAdjacentHTML('afterend','<section id="aporte" data-pa-block="actividad" class="pa-card" aria-label="Rendimiento de la difusión" hidden></section>');
     const catalog=$('[data-pa-block="propiedades"]',main);if(catalog)$('#paWork').after(catalog);
-    const detalle=$('[data-pa-block="detalle"]',main);if(detalle)activity.after(detalle);
     activity.ontoggle=resize;
     render();
     restoringView?.();
@@ -2026,7 +2147,6 @@ sincronizarActividad();
     graficoFicha?.disconnect();graficoFicha=null;fichaVisible=null;
     const previousWork=$('#paWork');if(previousWork?.dataset.screen)openSections.set(previousWork.dataset.screen,$$('details',previousWork).map(el=>el.open));
     observadorMC?.disconnect();
-    if(propertyActivityHome){const moved=$('#paPropertyChart .slot-full-right'),stats=$('#paPropertyChart .slot-full-stats');if(moved)propertyActivityHome.append(moved);if(stats)propertyActivityHome.querySelector('.slot-full-body')?.prepend(stats);ubicarPeriodo($('#paPropertyChart'),$('#paDigitalActivity'));propertyActivityHome=null;}
     $$('.rr-lane').forEach(el=>mobileJourneyScroll.set(el.dataset.journeyRow,$('.rr-plot-scroll',el)?.scrollLeft||0));
     const previousJourney=$('.rr-board');if(previousJourney)journeyAnchor=journeyPosition(previousJourney);
     const journeyLeft=(preserveJourney?previousJourney?.scrollLeft:null)??restoringJourneyLeft;
@@ -2036,7 +2156,7 @@ sincronizarActividad();
     document.body.dataset.paView=view;
     const visible=new Set(['hero']);
 
-    if(view==='canal') ['actividad','detalle'].forEach(k=>visible.add(k));
+    if(view==='canal'&&ready)visible.add('actividad');
     if(view==='comunicacion')visible.add('novedades');
     if(view==='novedades')visible.add('novedades');
     [...main.children].forEach(e=>{if(e.id!=='paWork')e.hidden=!visible.has(e.dataset.paBlock);});
@@ -2091,6 +2211,12 @@ sincronizarActividad();
     activarFiguras();
     if(view==='canal'&&ready){
       pd.activarBusqueda($('#paWork select[data-canal-filtro="codigo"]'),false);
+      const label=$('#paWork .mc-selector label');
+      if(label?.firstChild?.nodeType===3){
+        const rotulo=document.createElement('span');
+        rotulo.innerHTML='<span class="r-qr">QR</span> y <span class="r-link">enlaces</span>';
+        label.firstChild.replaceWith(rotulo);
+      }
       mostrarPunto();
       actividadCanal(filtroCanal.codigo);
       if(scrollCanal!=null)$('.mc-desplazar').scrollLeft=scrollCanal;
