@@ -5,11 +5,11 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
-  "js/panel-inmobiliaria-inicio.mjs": "739ea3611b9d65af453e3cdcdbccd30482ae6f3e840f0d750094034c16ea3b73",
+  "js/panel-inmobiliaria-inicio.mjs": "f2fdaa28bdee091bdc8df4ff9633b950b77f625afb820ffa3bdc4a412a9672cd",
   "admin/crm.html": "89fbe7c6acfe64678e590d41f95c461ba2e961da1c4fdd2968a4d482b12a1496",
   "admin/nuevo-canal.html": "9f971c6915eae03c6900719e0c6df4e9aeba2b231d8480a41bb62f0bd5a86cdd",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
-  "colaboradores/index.html": "7d109e3aefa1cfe187e8f53c28ba340605e8a2cbfd522cb388b8987ffb242a04",
+  "colaboradores/index.html": "e6b3bc6bf731b79e9e02e7a887ec6a8dacdf86312bb52fa1b9cb973e2726f7c3",
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",
@@ -21,7 +21,7 @@ const cambios = {
   "js/panel-activo-admin.mjs": "1cc0025549809cb8e360bf7d5db43a98135beeadaeaa06b8cc85624e732ec0f5",
   "js/panel-activo-api.mjs": "2a6126db8d681feba8afd265d2e3f889b113e089069d738fcbeb25d9f17b0d88",
   "js/panel-activo-recorrido.mjs": "1c7755022f55a427b5c963e5342771eef851338bb204c1241de5d3cf79b432dd",
-  "js/panel-activo.mjs": "f27ca1a6a253193eebfa38cc79135c4b59ff89b98e4c9083f6ab3279ee3b64ff",
+  "js/panel-activo.mjs": "ace51364686417e74c088156b17eb4073f5ce40e144275eb0e8a29c59632ac6f",
   "js/panel-inmobiliaria/canal.mjs": "5d80b56a0ebac27f9a86064c9df5534d532b6bbdaaf812ff6a0c966abe568299",
   "js/panel-inmobiliaria/ficha.mjs": "0546ceafb3730d4a631ab29342bb4a9d1af81de006b36c719e4a878946bdf3fc",
   "js/panel-inmobiliaria/galeria.mjs": "b85ce58304dc37871a054a9deb9aed7f00d31e754b1385db173bffc0673bab0e",

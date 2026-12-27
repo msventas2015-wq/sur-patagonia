@@ -1435,18 +1435,9 @@ export async function iniciarPiloto(supabase) {
       const dotLabelAct = estadoAct === 'inactivo' ? 'Canal inactivo' : estadoAct === 'campana' ? `Campaña: ${esc(campanaActiva[primerC.id])}` : 'Canal activo'
       const nombreDisplay = canalesVisiblesPanel().length > 1 ? `${primerC.nombre} +${canalesVisiblesPanel().length - 1}` : primerC.nombre
 
-      // No mostrar la vista anterior durante la primera lectura del panel activo.
+      // La espera de la página incluye el menú y termina al estar listo Leads.
       const cargaInicial=usaPanelActivo&&!document.querySelector('.pa-sidebar');
-      let espera;
-      if(cargaInicial){
-        espera=document.createElement('div');
-        espera.setAttribute('role','status');
-        espera.className='sp';
-        espera.setAttribute('aria-label','Cargando panel');
-        main.before(espera);
-        main.setAttribute('aria-busy','true');
-        main.style.visibility='hidden';
-      }
+      if(cargaInicial)main.setAttribute('aria-busy','true');
       main.classList.add('pv-main')
       main.innerHTML = `
         <div class="pv-hero-title">
@@ -1456,16 +1447,7 @@ export async function iniciarPiloto(supabase) {
             <span>${geoAct ? esc(geoAct) + ' · ' : ''}${esc(dotLabelAct)}</span>
           </div>
           <div class="pv-periodo-bar-hero">
-            <button class="pv-flt-btn activo" data-dias="hoy" onclick="pvSetPeriodo(this)">Hoy</button>
-            <button class="pv-flt-btn" data-dias="7" onclick="pvSetPeriodo(this)">7 días</button>
-            <button class="pv-flt-btn" data-dias="30" onclick="pvSetPeriodo(this)">30 días</button>
-            <button class="pv-flt-btn" data-dias="custom" onclick="pvSetPeriodo(this)">Personalizado</button>
             <button class="pv-btn-refresh" onclick="actualizarPanelSeguro()">Actualizar</button>
-          </div>
-          <div class="pv-flt-custom" id="pvFltCustom" style="display:none;margin-top:.8rem;">
-            <label>Desde<input type="date" id="pvEvolDesde" class="pv-fecha-input"></label>
-            <label>Hasta<input type="date" id="pvEvolHasta" class="pv-fecha-input"></label>
-            <button class="pv-aplicar" onclick="pvAplicarFechas()">Aplicar</button>
           </div>
         </div>
 
@@ -1521,12 +1503,12 @@ export async function iniciarPiloto(supabase) {
       // Un único render temporal: el período elegido es la fuente de verdad.
       return new Promise((resolve, reject) => requestAnimationFrame(async () => {
         try {
-          if (estadoVisual?.periodo) restaurarEstadoVisual(estadoVisual)
-          else window.pvSetPeriodo(document.querySelector(usaPanelActivo?'.pv-flt-btn[data-dias="30"]':'.pv-flt-btn.activo'))
+          // En Mi canal, actividadCanal aplica el rango vigente también al refrescar.
+          if (estadoVisual) restaurarEstadoVisual(estadoVisual)
           if (misSlots.length) generarQRCanvases()
           if (panelActivo) {
             main.dataset.canalPanel = canales[0].codigo
-            await import('../js/panel-activo.mjs?v=panel-2712').then(({mountActive}) => mountActive(supabase, {
+            await import('../js/panel-activo.mjs?v=2712periodo').then(({mountActive}) => mountActive(supabase, {
               uid:userId, name:nombreDisplay, monthColor:colorCohorteMes, propertyLink:linkQrCanonico, refreshData:refreshActive,
               consultations:contactos.map(c=>({
                 id:c.id,persona_id:c.persona_id,nombre:c.nombre,fecha:c.fecha,estado:c.estado,origen:c.origen,canal_via:c.canal_via,
@@ -1536,7 +1518,11 @@ export async function iniciarPiloto(supabase) {
             })).then(async onConfirmar => {
               const {mountInmobiliaria} = await import('../js/panel-inmobiliaria/index.mjs?v=elegir-domicilio-22dic')
               await mountInmobiliaria(supabase, {uid:userId,onConfirmar})
-            }).catch(() => {
+              if (cargaInicial && !document.querySelector('link[data-ld-css]')?.sheet) {
+                throw Error('No se pudo cargar la hoja de estilos de Leads.')
+              }
+            }).catch(error => {
+              if (cargaInicial) throw error
               const notice = document.createElement('p')
               notice.textContent = 'No se pudo abrir la herramienta de la inmobiliaria. Actualizá antes de registrar solicitudes.'
               main.prepend(notice)
@@ -1545,24 +1531,24 @@ export async function iniciarPiloto(supabase) {
           resolve()
         } catch (error) { reject(error) }
         finally {
-          if(cargaInicial){espera.remove();main.removeAttribute('aria-busy');main.style.removeProperty('visibility')}
+          if(cargaInicial)main.removeAttribute('aria-busy')
         }
       }))
     }
     }
     const errorPrimerRender = error => {
       const panel=document.getElementById('mainContent')
-      if(panel.getAttribute('aria-busy')==='true'){
-        panel.style.removeProperty('visibility')
-        panel.removeAttribute('aria-busy')
-        if(panel.previousElementSibling?.matches('.sp[role=status]'))panel.previousElementSibling.remove()
-      }
+      panel.removeAttribute('aria-busy')
+      // Leads oculta los hijos de main distintos de #piRoot, también los errores.
+      document.body.classList.remove('ld-active', 'pa-active')
+      document.body.setAttribute('data-error-panel', '')
       console.error('[panel] No se pudo publicar la primera carga completa:', error)
       document.getElementById('mainContent').innerHTML = '<div class="empty-msg">Los datos se cargaron, pero el panel no pudo dibujarse completo. No se publicaron métricas parciales. Probá actualizar.</div>'
     }
     // No esperar el RAF aquí: las funciones de período se registran más abajo
     // en este mismo módulo antes de que el navegador pinte el primer frame.
-    try { renderizarPanelCompleto().catch(errorPrimerRender) }
+    let primeraCarga
+    try { primeraCarga = Promise.resolve(renderizarPanelCompleto()).catch(errorPrimerRender) }
     catch (error) { errorPrimerRender(error); return }
 
     function compararPeriodo(actual, anterior) {
@@ -4058,6 +4044,31 @@ export async function iniciarPiloto(supabase) {
     // El activo consulta métricas y cartera en un solo ciclo. El remontaje usa
     // los datos ya leídos por el módulo y no dispara una lectura recursiva.
     window.panelActivoCanal = {
+      aplicarPeriodo({a, b}, hoy, etiqueta) {
+        if (!usaPanelActivo) return
+        // «Desde el inicio» incluye el primer registro de cualquier punto, aun inactivo.
+        let desde = a
+        if (!desde) {
+          let primero = fechaInputAR(b).getTime()
+          for (const filas of [visitas, contactos]) {
+            for (const fila of filas) {
+              const t = Date.parse(fila.created_at)
+              if (t < primero) primero = t
+            }
+          }
+          desde = claveDiaAR(primero)
+        }
+        const inicio = fechaInputAR(desde)
+        const fin = hoy ? new Date() : fechaInputAR(b, '23:59:59.999')
+        const dias = hoy ? 0 : Math.ceil((fin - inicio) / 86400000)
+        renderGraficoPasivo(contactos, dias, null, null, { multiSlot: _modoMultiSlot(), desde:inicio, hasta:fin })
+        const tag = document.getElementById('pvLiveTag')
+        if (tag && !hoy) tag.textContent = etiqueta
+        actualizarPanelesResumenActivo(inicio, fin, etiqueta)
+        actualizarKpisActivo(inicio, fin)
+        actualizarSlotCards(inicio, fin)
+        if (misSlots.length) renderSlotMiniCharts(inicio, fin, etiqueta)
+      },
       puntos() {
         const ids = new Set(canalesVisiblesPanel().map(c=>c.id))
         return {referencias:misSlots.filter(r=>ids.has(r.canal_id)).map(r=>({
@@ -4118,7 +4129,7 @@ export async function iniciarPiloto(supabase) {
         const key=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
         if(key(snapshot)===key(capturarSnapshotPublicado()))return
         const estado=capturarEstadoVisual(),previous=capturarSnapshotPublicado()
-        const restore=(await import('../js/panel-activo.mjs?v=panel-2712')).preserveActiveView()
+        const restore=(await import('../js/panel-activo.mjs?v=2712periodo')).preserveActiveView()
         try {await publicarSnapshot(snapshot,estado,false)}
         catch(error){await publicarSnapshot(previous,estado,false);throw error}
         finally {restore?.()}
@@ -4142,7 +4153,7 @@ export async function iniciarPiloto(supabase) {
       // El temporizador heredado conserva su comportamiento en los otros paneles.
       if (document.body.classList.contains('pa-active')) {
         if(automatico)return false
-        await (await import('../js/panel-activo.mjs?v=panel-2712')).refreshActivePanel()
+        await (await import('../js/panel-activo.mjs?v=2712periodo')).refreshActivePanel()
         return true
       }
       if (refreshEnCurso) {
@@ -4162,7 +4173,7 @@ export async function iniciarPiloto(supabase) {
         const estado = capturarEstadoVisual()
         const snapshotAnterior = capturarSnapshotPublicado()
         const restaurarActivo = document.body.classList.contains('pa-active')
-          ? (await import('../js/panel-activo.mjs?v=panel-2712')).preserveActiveView() : null
+          ? (await import('../js/panel-activo.mjs?v=2712periodo')).preserveActiveView() : null
         try {
           await publicarSnapshot(snapshot, estado)
         } catch (errorPublicacion) {
@@ -4223,6 +4234,8 @@ export async function iniciarPiloto(supabase) {
       destruirVisualizaciones()
     }, { once:true })
 
+    // Recién aquí están registrados los controles que usa el primer render.
+    return primeraCarga
   })()
 
 }

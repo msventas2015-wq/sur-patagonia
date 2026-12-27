@@ -47,6 +47,18 @@
       isolation: isolate;
     }
 
+    /* Conservar las medidas del menú y del contenido hasta el primer dibujo completo. */
+    body[data-inicio-panel] { overflow:hidden; }
+    body[data-inicio-panel] > :not(#esperaPanel) { visibility:hidden !important; }
+    #esperaPanel {
+      position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
+      gap:16px; background:var(--bg); z-index:2147483647;
+    }
+    #esperaPanel .sp { margin:0; }
+    #esperaPanel [hidden] { display:none; }
+    #esperaPanel button { min-height:44px; }
+    body[data-error-panel] > :is(.pa-sidebar,.header) { display:none !important; }
+
     /* Header */
     .header {
       background: rgba(13,16,20,.96);
@@ -1281,7 +1293,18 @@
     }
   </style>
 </head>
-<body>
+<body data-inicio-panel>
+<div id="esperaPanel">
+  <div class="sp" role="status" aria-label="Cargando panel"></div>
+  <button type="button" class="pv-aplicar" hidden onclick="location.reload()">Reintentar</button>
+</div>
+<script>
+  // Mantener una salida incluso si el navegador no consigue cargar un módulo.
+  setTimeout(() => {
+    const reintentar = document.querySelector('#esperaPanel button')
+    if (reintentar) reintentar.hidden = false
+  }, 20000)
+</script>
 
 <!-- HEADER -->
 <div class="sp-bg-brand"></div>
@@ -1321,14 +1344,22 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       return !permiso.error && permiso.data === true
     } catch { return false }
   }
+  function terminarEspera() {
+    document.getElementById('esperaPanel')?.remove()
+    document.body.removeAttribute('data-inicio-panel')
+  }
   if (await usaPanelDePrueba()) {
     try {
-      const {iniciarPiloto} = await import('../js/panel-inmobiliaria-inicio.mjs?v=2712neo')
+      const {iniciarPiloto} = await import('../js/panel-inmobiliaria-inicio.mjs?v=2712periodo')
       await iniciarPiloto(supabase)
     } catch {
+      document.body.setAttribute('data-error-panel', '')
       document.getElementById('mainContent').textContent = 'No pudimos abrir el panel. Recargá la página para volver a intentar.'
+    } finally {
+      terminarEspera()
     }
   } else {
+  terminarEspera()
   const {default:QRCode} = await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm')
   leerConfigVisual(supabase).then(aplicarConfigVisual).catch(error => {
     console.warn('[config visual] Se usa la configuración visual incorporada:', error?.message || error)
