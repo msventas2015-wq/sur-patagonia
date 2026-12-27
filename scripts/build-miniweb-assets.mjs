@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
-  "js/panel-inmobiliaria-inicio.mjs": "a3cad684054f863ee983e45c2d244304c4a81d7b4ea5ace5e4314ce77970955d",
+  "js/panel-inmobiliaria-inicio.mjs": "739ea3611b9d65af453e3cdcdbccd30482ae6f3e840f0d750094034c16ea3b73",
   "admin/crm.html": "89fbe7c6acfe64678e590d41f95c461ba2e961da1c4fdd2968a4d482b12a1496",
   "admin/nuevo-canal.html": "9f971c6915eae03c6900719e0c6df4e9aeba2b231d8480a41bb62f0bd5a86cdd",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
@@ -13,7 +13,7 @@ const cambios = {
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",
-  "css/panel-activo.css": "d24e808510b4d326ff9028ec94790d3dd93522eebf4af6b9dbc8a183444fa608",
+  "css/panel-activo.css": "3fb1cf3f58b5b7ed07071d198bef6325d3f6533d1547449f9607cc9539615339",
   "css/panel-inmobiliaria.css": "ad8f7a9a424e65eb078bbf5679e151fab0aa3aa71bc8f9607049aa66df32d6bb",
   "js/admin-perfil-inmobiliaria.mjs": "019e123a2e3bca9c769143b6e58c9bcf6aa2b5de21c629fdcad85a847de57853",
   "js/financiacion-proyecto.mjs": "efb7a5234f6d46c9d0e7da011dbcd27f6428f6ff43dcd9f524f23abb513b2c59",

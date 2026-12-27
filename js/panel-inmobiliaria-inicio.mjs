@@ -1525,6 +1525,7 @@ export async function iniciarPiloto(supabase) {
           else window.pvSetPeriodo(document.querySelector(usaPanelActivo?'.pv-flt-btn[data-dias="30"]':'.pv-flt-btn.activo'))
           if (misSlots.length) generarQRCanvases()
           if (panelActivo) {
+            main.dataset.canalPanel = canales[0].codigo
             await import('../js/panel-activo.mjs?v=panel-2712').then(({mountActive}) => mountActive(supabase, {
               uid:userId, name:nombreDisplay, monthColor:colorCohorteMes, propertyLink:linkQrCanonico, refreshData:refreshActive,
               consultations:contactos.map(c=>({
