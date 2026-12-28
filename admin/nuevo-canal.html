@@ -889,6 +889,7 @@ let _rubros             = []
 let _usuariosTitulares  = []
 let _esLegacyPasivoSinRubro = false
 let _usuarioAsignadoOriginal = null
+let _activoConfirmado = null
 let _emailCanalOriginal = null
 let _colaboradorEmailOriginal = null
 let codigoFuente = ''
@@ -954,8 +955,12 @@ function e2ErrorConfirmaAbortada(error) {
 }
 
 function e2MensajeError(error) {
+  const mensaje = String(error?.message || '')
+  if (mensaje.includes('PANEL_TITULAR_NO_ACTIVO')) return 'Elegí un colaborador con acceso activo desde Usuarios.'
+  if (mensaje.includes('PANEL_TITULAR_OTRO_CANAL')) return 'Este titular ya está vinculado a otro canal. Elegí una cuenta propia para este canal.'
+  if (mensaje.includes('PANEL_REVISAR_TITULAR')) return 'El perfil pertenece a otro titular. Revisá el acceso desde Usuarios antes de continuar.'
   if (String(error?.message || '').includes('QR_INMOBILIARIA_YA_ASIGNADO'))
-    return 'Esta inmobiliaria ya tiene un QR para ese inmueble. Usá el existente o reactivalo si está inactivo.'
+    return 'Este canal ya tiene un QR para ese inmueble. Usá el existente o reactivalo si está inactivo.'
   return [error?.message, error?.details, error?.hint].filter(Boolean).join(' · ') || 'Error E2 sin detalle.'
 }
 
@@ -1192,8 +1197,23 @@ function asignacionOcupada(referencias, destino, propia = null) {
 
 function avisoAsignacion(referencia) {
   alert(referencia.activo === false
-    ? 'Esta inmobiliaria ya tiene un QR inactivo para ese inmueble. Reactivá ese QR para volver a compartirlo.'
-    : 'Esta inmobiliaria ya tiene un QR para ese inmueble. Usá el que figura en la lista.')
+    ? 'Este canal ya tiene un QR inactivo para ese inmueble. Reactivá ese QR para volver a compartirlo.'
+    : 'Este canal ya tiene un QR para ese inmueble. Usá el que figura en la lista.')
+}
+
+async function mostrarPerfilCanal(c) {
+  if (location.origin !== 'https://surpatagonian.com' || supabase.supabaseUrl !== 'https://wajkfydxutptcvvfwrvq.supabase.co') return
+  if (!esActivo(c.tipo) || !c.user_id || !c.activo) return
+  try {
+    const {montarPerfilAdmin} = await import('../js/admin-perfil-inmobiliaria.mjs')
+    await montarPerfilAdmin(supabase,c)
+    if (c.tipo === 'particular') {
+      const perfil = document.getElementById('secPerfilAgencia')
+      perfil.querySelector('h3').textContent = 'Perfil del vendedor'
+      perfil.querySelector('.nc-section-copy').textContent = 'Datos que verá el vendedor en Mi perfil y usará en sus PDF. El acceso se administra en Usuarios.'
+      perfil.querySelector('label[for="perfilLogo"]').textContent = 'Logo del vendedor'
+    }
+  } catch { console.warn('No se pudo cargar el perfil del canal.') }
 }
 
 function esActivo(tipo) {
@@ -1948,7 +1968,7 @@ window.guardarDestinoRef = async (id) => {
   let destinoAplicado = false
   try {
     if (canalActivo && payload.destino !== original.destino) {
-      if (document.getElementById('tipo').value === 'inmobiliaria') {
+      if (canalActivo) {
         const repetida = asignacionOcupada([..._referenciasPorId.values()], payload.destino, id)
         if (repetida) return avisoAsignacion(repetida)
       }
@@ -2018,7 +2038,7 @@ window.agregarReferencia = async function() {
     alert('No se pudo verificar si el código del punto QR ya existe. Probá de nuevo antes de generar el QR.')
     return
   }
-  if (document.getElementById('tipo').value === 'inmobiliaria' && !e2LeerPendiente()) {
+  if (canalActivo && !e2LeerPendiente()) {
     const repetida = asignacionOcupada(refsCanal || [], destino)
     if (repetida) return avisoAsignacion(repetida)
   }
@@ -2318,10 +2338,8 @@ if (editId) {
   if (c) {
     _canalId = c.id
     _usuarioAsignadoOriginal = c.user_id || null
-    if ((location.origin === 'https://surpatagonian.com' && supabase.supabaseUrl === 'https://wajkfydxutptcvvfwrvq.supabase.co') && c.user_id && c.activo && c.tipo === 'inmobiliaria' && c.codigo === 'neo') {
-      import('../js/admin-perfil-inmobiliaria.mjs').then(m=>m.montarPerfilAdmin(supabase,c))
-        .catch(()=>console.warn('No se pudo cargar el perfil de la inmobiliaria.'))
-    }
+    _activoConfirmado = c.activo
+    mostrarPerfilCanal(c)
     _emailCanalOriginal = c.email || null
     _colaboradorEmailOriginal = c.colaborador_email || null
     _esLegacyPasivoSinRubro = !esActivo(c.tipo) && !c.rubro_id
@@ -2482,6 +2500,11 @@ document.getElementById('btnGuardar').addEventListener('click', async () => {
     alert('El titular nuevo debe tener rol colaborador. Corregilo primero desde Admin → Usuarios.')
     return
   }
+  if (activo_v && usuarioExistente && userId !== _usuarioAsignadoOriginal &&
+      (usuarioExistente.tipo_acceso !== 'activo' || usuarioExistente.desactivado)) {
+    alert('Elegí un colaborador habilitado con acceso activo. El acceso se administra desde Usuarios.')
+    return
+  }
   const emailAcceso = usuarioExistente?.email || null
 
   // Email y colaborador_email son datos del canal, no una copia reactiva de
@@ -2570,6 +2593,16 @@ document.getElementById('btnGuardar').addEventListener('click', async () => {
     return
   }
 
+  // El perfil se guarda junto con el canal. Un cambio de vínculo invalida el editor anterior.
+  if (activo_v && _activoConfirmado !== null && (userId !== _usuarioAsignadoOriginal ||
+      payload.activo !== _activoConfirmado)) {
+    window.location.reload()
+    return
+  }
+  if (activo_v && _activoConfirmado === null) {
+    await mostrarPerfilCanal({...payload,id:_canalId})
+  }
+  _activoConfirmado = payload.activo
   // Reflejar la vinculación confirmada en el formulario.
   document.getElementById('userId').value = userId || ''
   document.getElementById('sinTitular').checked = !userId

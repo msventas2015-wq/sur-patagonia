@@ -103,9 +103,14 @@ export function montarPerfil(contenedor,{canales,marca,contactos,canalActivo,cue
  if(m?.logo){get('Logo').src=m.logo;get('Logo').hidden=false}
  texto('Name',p.razonSocial||m?.nombre||c.nombre);
  texto('Type',p.tipo||c.tipo);
+ if(p.tipo==='Vendedor particular'){
+  texto('Office','Dirección comercial');
+  texto('Pro','Responsable');
+ }
  texto('Agent',p.responsable);
  texto('Number',p.matricula);
  texto('College',p.colegio);
+ if(p.tipo==='Vendedor particular'&&!p.matricula&&!p.colegio)raiz.querySelector('.pfLicense').remove();
  texto('Wa',p.whatsapp);
  texto('Mail',p.correo);
  texto('Street',p.direccion);

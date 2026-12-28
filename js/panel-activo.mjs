@@ -4,7 +4,7 @@ import {letraConsulta,panelAPI, errorText, qaPanel} from './panel-activo-api.mjs
 import {renderRecorrido} from './panel-activo-recorrido.mjs';
 import * as pd from './panel-inmobiliaria/propiedades.mjs?v=canal-2712';
 import {fichaVenta,gruposFicha,montarFicha} from './panel-inmobiliaria/ficha.mjs';
-import {montarPerfil} from './panel-inmobiliaria/perfil.mjs';
+import {montarPerfil} from './panel-inmobiliaria/perfil.mjs?v=altas-2812';
 import {montarGaleria} from './panel-inmobiliaria/galeria.mjs';
 import {crearVistaPDF} from './panel-inmobiliaria/vista-pdf.mjs';
 import {rotuloComercialTerrazas} from './ficha-lote-recorrido.mjs';
@@ -1974,7 +1974,7 @@ sincronizarActividad();
   const entryKey='sp-panel-entrada-v3:'+uid;
   try {const saved=localStorage.getItem(entryKey);if(views[saved])view=saved;else if(saved==='evolucion')view='cartera';}catch{}
   tab=tabs[view]?.[0]||'';
-  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css?v=canal-2712';
+  const stylesheet=document.createElement('link'); stylesheet.rel='stylesheet'; stylesheet.href='/css/panel-activo.css?v=altas-2812';
   const estilosListos=new Promise(resolve=>{
     stylesheet.onload=()=>resolve(true);
     stylesheet.onerror=()=>resolve(false);

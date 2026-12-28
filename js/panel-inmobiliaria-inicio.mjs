@@ -521,7 +521,7 @@ export async function iniciarPiloto(supabase) {
     }
 
     const esPasivo  = meta.tipo_acceso === 'pasivo'
-    if (esPasivo || canales.length !== 1 || canales[0].codigo !== 'neo' || !canales[0].activo) {
+    if (esPasivo || canales.length !== 1 || !canales[0].activo) {
       document.getElementById('mainContent').textContent = 'La cuenta cambió. Volvé a ingresar.'
       return
     }
@@ -1508,7 +1508,7 @@ export async function iniciarPiloto(supabase) {
           if (misSlots.length) generarQRCanvases()
           if (panelActivo) {
             main.dataset.canalPanel = canales[0].codigo
-            await import('../js/panel-activo.mjs?v=canal-2712').then(({mountActive}) => mountActive(supabase, {
+            await import('../js/panel-activo.mjs?v=altas-2812').then(({mountActive}) => mountActive(supabase, {
               uid:userId, name:nombreDisplay, monthColor:colorCohorteMes, propertyLink:linkQrCanonico, refreshData:refreshActive,
               consultations:contactos.map(c=>({
                 id:c.id,persona_id:c.persona_id,nombre:c.nombre,fecha:c.fecha,estado:c.estado,origen:c.origen,canal_via:c.canal_via,
@@ -4129,7 +4129,7 @@ export async function iniciarPiloto(supabase) {
         const key=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
         if(key(snapshot)===key(capturarSnapshotPublicado()))return
         const estado=capturarEstadoVisual(),previous=capturarSnapshotPublicado()
-        const restore=(await import('../js/panel-activo.mjs?v=canal-2712')).preserveActiveView()
+        const restore=(await import('../js/panel-activo.mjs?v=altas-2812')).preserveActiveView()
         try {await publicarSnapshot(snapshot,estado,false)}
         catch(error){await publicarSnapshot(previous,estado,false);throw error}
         finally {restore?.()}
@@ -4155,7 +4155,7 @@ export async function iniciarPiloto(supabase) {
       // El temporizador heredado conserva su comportamiento en los otros paneles.
       if (document.body.classList.contains('pa-active')) {
         if(automatico)return false
-        await (await import('../js/panel-activo.mjs?v=canal-2712')).refreshActivePanel()
+        await (await import('../js/panel-activo.mjs?v=altas-2812')).refreshActivePanel()
         return true
       }
       if (refreshEnCurso) {
@@ -4175,7 +4175,7 @@ export async function iniciarPiloto(supabase) {
         const estado = capturarEstadoVisual()
         const snapshotAnterior = capturarSnapshotPublicado()
         const restaurarActivo = document.body.classList.contains('pa-active')
-          ? (await import('../js/panel-activo.mjs?v=canal-2712')).preserveActiveView() : null
+          ? (await import('../js/panel-activo.mjs?v=altas-2812')).preserveActiveView() : null
         try {
           await publicarSnapshot(snapshot, estado)
         } catch (errorPublicacion) {
