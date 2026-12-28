@@ -694,7 +694,8 @@ function createPanel(client,uid,name,monthColor=()=> '#8a8a82',propertyLink) {
    multi.hidden=!total;
    multi.textContent=(agrupados?'Quitar ':'Seleccionar ')+total;
    multi.setAttribute('aria-label',(agrupados?'Quitar ':'Seleccionar ')+total+(total===1?' resultado':' resultados'));
-   $('[data-inmo-limpiar]',host).hidden=!filtrosInmo.texto;
+   const limpiar=$('[data-inmo-limpiar]',host);
+   if(limpiar)limpiar.hidden=!filtrosInmo.texto;
    $('[data-inmo-vaciar]',host).hidden=!enUso||agrupados&&total===enUso;
    $('.empty-cmp',host).hidden=!!total;
    lista.hidden=!total;
