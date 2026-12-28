@@ -6,7 +6,7 @@ const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8")
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
   "js/panel-inmobiliaria-inicio.mjs": "514dfa9818c2777887fd8b346a1a8e8a0eda8f285d128b186b973ce6679e79c9",
-  "admin/crm.html": "89fbe7c6acfe64678e590d41f95c461ba2e961da1c4fdd2968a4d482b12a1496",
+  "admin/crm.html": "466aefb89510f335da4802c76404c219729f5b42be7c727ca8b86ccddbe18889",
   "admin/nuevo-canal.html": "d97c561d350be6cbd2c30ae297b61e15d1a69f086b3c4cf47a8ecfb1664695bc",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
   "colaboradores/index.html": "fede7889350cc217d4c126113a9b47a205af64f6149c2cd107bc5b1366f993f7",
@@ -18,7 +18,7 @@ const cambios = {
   "js/admin-perfil-inmobiliaria.mjs": "019e123a2e3bca9c769143b6e58c9bcf6aa2b5de21c629fdcad85a847de57853",
   "js/financiacion-proyecto.mjs": "efb7a5234f6d46c9d0e7da011dbcd27f6428f6ff43dcd9f524f23abb513b2c59",
   "js/paleta-cohortes.mjs": "f0bfdce03af9e9f113aef4d05292eafbbac2df10ed8526113dbfc0c0ef489e21",
-  "js/panel-activo-admin.mjs": "1cc0025549809cb8e360bf7d5db43a98135beeadaeaa06b8cc85624e732ec0f5",
+  "js/panel-activo-admin.mjs": "879b49dd56b6606eec253cf624f51807042c319ad03015ef28a48a0ec8077490",
   "js/panel-activo-api.mjs": "2a6126db8d681feba8afd265d2e3f889b113e089069d738fcbeb25d9f17b0d88",
   "js/panel-activo-recorrido.mjs": "1c7755022f55a427b5c963e5342771eef851338bb204c1241de5d3cf79b432dd",
   "js/panel-activo.mjs": "6b319d60dd1bd2a3660580fd512be2a600fd5c0bc0f45695c4505ea925f7262c",
