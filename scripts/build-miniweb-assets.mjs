@@ -6,7 +6,7 @@ const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8")
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
   "js/panel-inmobiliaria-inicio.mjs": "7a3025b952f5b8bd77095a436741470521db82bc3fc5cfd51e6d39d04eb0f386",
-  "admin/crm.html": "7561df253dd46ff25ba6574c67194c5a0b0e6d0622853474dae45715106b195e",
+  "admin/crm.html": "e486b56b53cac89f8a3631cef7437a946b6ea213807254876b778673f54e21e6",
   "admin/nuevo-canal.html": "d97c561d350be6cbd2c30ae297b61e15d1a69f086b3c4cf47a8ecfb1664695bc",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
   "colaboradores/index.html": "acdbe2169c6254fd6b9d059436eea927bfc1ee6eab186457b872c368b6d76c20",
