@@ -1338,7 +1338,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     if (location.origin !== 'https://surpatagonian.com' || supabase.supabaseUrl !== 'https://wajkfydxutptcvvfwrvq.supabase.co') return false
     try {
       const {data, error} = await supabase.auth.getSession()
-      if (error) return null
+      if (error) return 'sesion'
       const meta = data?.session?.user?.app_metadata
       if (meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
       const permiso = await supabase.rpc('rpc_panel_habilitado_v1')
@@ -1350,9 +1350,11 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     document.body.removeAttribute('data-inicio-panel')
   }
   const abrirPanelActivo = await resolverPanel()
-  if (abrirPanelActivo === null) {
+  if (abrirPanelActivo === null || abrirPanelActivo === 'sesion') {
     document.body.setAttribute('data-error-panel', '')
-    document.getElementById('mainContent').textContent = 'No se pudo validar el acceso al canal. Volvé a ingresar o consultá a Administración.'
+    const aviso = abrirPanelActivo === 'sesion' ? 'No se pudo verificar tu sesión.' : 'No se pudo validar el acceso al canal.'
+    document.getElementById('mainContent').innerHTML =
+      '<div class="empty-msg">' + aviso + ' <a class="pv-aplicar" href="login.html">Volver a ingresar</a></div>'
     terminarEspera()
   } else if (abrirPanelActivo) {
     try {
