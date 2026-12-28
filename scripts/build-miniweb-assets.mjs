@@ -7,9 +7,9 @@ const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8")
 const cambios = {
   "js/panel-inmobiliaria-inicio.mjs": "514dfa9818c2777887fd8b346a1a8e8a0eda8f285d128b186b973ce6679e79c9",
   "admin/crm.html": "89fbe7c6acfe64678e590d41f95c461ba2e961da1c4fdd2968a4d482b12a1496",
-  "admin/nuevo-canal.html": "aac2fc31d281140a4c867311a983868325b5e3feca54161b4e83905fb948ba06",
+  "admin/nuevo-canal.html": "d97c561d350be6cbd2c30ae297b61e15d1a69f086b3c4cf47a8ecfb1664695bc",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
-  "colaboradores/index.html": "22f3558ea260a15452512acb3e5de7dae97d7fe47c3618d5e08a13abf32a149e",
+  "colaboradores/index.html": "fede7889350cc217d4c126113a9b47a205af64f6149c2cd107bc5b1366f993f7",
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",
