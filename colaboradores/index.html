@@ -1333,24 +1333,32 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     { auth: { storageKey: 'sp-colab-session' } }
   )
 
-  // La base decide por cuenta y canal. Sin autorización se conserva el circuito anterior.
-  async function usaPanelDePrueba() {
+  // La sesión identifica al usuario. La base comprueba su vínculo actual con el canal.
+  async function resolverPanel() {
     if (location.origin !== 'https://surpatagonian.com' || supabase.supabaseUrl !== 'https://wajkfydxutptcvvfwrvq.supabase.co') return false
     try {
       const {data, error} = await supabase.auth.getSession()
+      if (error) return 'sesion'
       const meta = data?.session?.user?.app_metadata
-      if (error || meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
+      if (meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
       const permiso = await supabase.rpc('rpc_panel_habilitado_v1')
-      return !permiso.error && permiso.data === true
-    } catch { return false }
+      return !permiso.error && typeof permiso.data === 'boolean' ? permiso.data : null
+    } catch { return null }
   }
   function terminarEspera() {
     document.getElementById('esperaPanel')?.remove()
     document.body.removeAttribute('data-inicio-panel')
   }
-  if (await usaPanelDePrueba()) {
+  const abrirPanelActivo = await resolverPanel()
+  if (abrirPanelActivo === null || abrirPanelActivo === 'sesion') {
+    document.body.setAttribute('data-error-panel', '')
+    const aviso = abrirPanelActivo === 'sesion' ? 'No se pudo verificar tu sesión.' : 'No se pudo validar el acceso al canal. Si sigue igual, consultá a Administración.'
+    document.getElementById('mainContent').innerHTML =
+      '<div class="empty-msg">' + aviso + ' <a class="pv-aplicar" href="login.html">Volver a ingresar</a></div>'
+    terminarEspera()
+  } else if (abrirPanelActivo) {
     try {
-      const {iniciarPiloto} = await import('../js/panel-inmobiliaria-inicio.mjs?v=canal-2712')
+      const {iniciarPiloto} = await import('../js/panel-inmobiliaria-inicio.mjs?v=altas-2812')
       await iniciarPiloto(supabase)
     } catch {
       document.body.setAttribute('data-error-panel', '')
