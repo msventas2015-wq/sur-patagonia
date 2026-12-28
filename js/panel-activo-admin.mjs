@@ -1,4 +1,4 @@
-import {letraConsulta,panelAPI,qaPanel,errorText} from './panel-activo-api.mjs';
+import {letraConsulta,panelAPI,qaPanel,errorText,avisarRespuesta} from './panel-activo-api.mjs?v=respuestas-2812';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v&&Number.isFinite(+new Date(v))?new Intl.DateTimeFormat('es-AR',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Argentina/Salta'}).format(new Date(v)):'Sin fecha';
 const input=(label,name,type='text',value='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" required></label>`;
@@ -803,6 +803,7 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
       let guardado=false;
       try{
         const result=await onSubmit(valores);
+        if(row?.canal_id&&!result?.cancelada)void avisarRespuesta(client,row.canal_id);
         if(!activo)return;
         guardado=true;
         dialog.close();
@@ -944,6 +945,7 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
   async function publicarNota(datos){
     if(!activo||busy||dialog.open)throw Error('PANEL_VERSION_CAMBIO');
     await api.write('nota_sur',datos);
+    void avisarRespuesta(client,datos.canal_id);
     await refresh();
   }
   return {attach,sincronizar,mostrar:id=>open(id,'Clientes'),publicarNota,notasDeConsulta,casosListos:()=>loaded?cases:null,avisos,responderNota,

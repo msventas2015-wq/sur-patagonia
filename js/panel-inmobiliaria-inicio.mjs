@@ -1508,7 +1508,7 @@ export async function iniciarPiloto(supabase) {
           if (misSlots.length) generarQRCanvases()
           if (panelActivo) {
             main.dataset.canalPanel = canales[0].codigo
-            await import('../js/panel-activo.mjs?v=altas-2812').then(({mountActive}) => mountActive(supabase, {
+            await import('../js/panel-activo.mjs?v=respuestas-2812').then(({mountActive}) => mountActive(supabase, {
               uid:userId, name:nombreDisplay, monthColor:colorCohorteMes, propertyLink:linkQrCanonico, refreshData:refreshActive,
               consultations:contactos.map(c=>({
                 id:c.id,persona_id:c.persona_id,nombre:c.nombre,fecha:c.fecha,estado:c.estado,origen:c.origen,canal_via:c.canal_via,
@@ -1516,7 +1516,7 @@ export async function iniciarPiloto(supabase) {
                 lote_id:c.lote_id,propiedad_id:c.propiedad_id,proyecto_slug:c.proyecto_slug,created_at:c.created_at,propiedad:c.propiedades?.titulo||proyImgs[c.proyecto_slug]?.nombre||c.proyecto_slug||''
               }))
             })).then(async onConfirmar => {
-              const {mountInmobiliaria} = await import('../js/panel-inmobiliaria/index.mjs?v=elegir-domicilio-22dic')
+              const {mountInmobiliaria} = await import('../js/panel-inmobiliaria/index.mjs?v=respuestas-2812')
               await mountInmobiliaria(supabase, {uid:userId,onConfirmar})
               if (cargaInicial && !document.querySelector('link[data-ld-css]')?.sheet) {
                 throw Error('No se pudo cargar la hoja de estilos de Leads.')
@@ -4129,7 +4129,7 @@ export async function iniciarPiloto(supabase) {
         const key=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
         if(key(snapshot)===key(capturarSnapshotPublicado()))return
         const estado=capturarEstadoVisual(),previous=capturarSnapshotPublicado()
-        const restore=(await import('../js/panel-activo.mjs?v=altas-2812')).preserveActiveView()
+        const restore=(await import('../js/panel-activo.mjs?v=respuestas-2812')).preserveActiveView()
         try {await publicarSnapshot(snapshot,estado,false)}
         catch(error){await publicarSnapshot(previous,estado,false);throw error}
         finally {restore?.()}
@@ -4155,7 +4155,7 @@ export async function iniciarPiloto(supabase) {
       // El temporizador heredado conserva su comportamiento en los otros paneles.
       if (document.body.classList.contains('pa-active')) {
         if(automatico)return false
-        await (await import('../js/panel-activo.mjs?v=altas-2812')).refreshActivePanel()
+        await (await import('../js/panel-activo.mjs?v=respuestas-2812')).refreshActivePanel()
         return true
       }
       if (refreshEnCurso) {
@@ -4175,7 +4175,7 @@ export async function iniciarPiloto(supabase) {
         const estado = capturarEstadoVisual()
         const snapshotAnterior = capturarSnapshotPublicado()
         const restaurarActivo = document.body.classList.contains('pa-active')
-          ? (await import('../js/panel-activo.mjs?v=altas-2812')).preserveActiveView() : null
+          ? (await import('../js/panel-activo.mjs?v=respuestas-2812')).preserveActiveView() : null
         try {
           await publicarSnapshot(snapshot, estado)
         } catch (errorPublicacion) {
