@@ -1,6 +1,6 @@
-import {panelAPI,qaPanel} from '../panel-activo-api.mjs?v=notas-22dic';
+import {panelAPI,qaPanel,escucharRespuestas} from '../panel-activo-api.mjs?v=respuestas-2812';
 import {activarBusqueda,icon} from './propiedades.mjs';
-import {diaArgentino,SECCIONES,CAMINO,CRM,TEMPERATURAS,ETAPAS_CONSULTA,fecha,fechaCita,fechaCompleta,lapso,instante,construirTablero,construirFicha,hechosDeFicha,nombreInmobiliaria,coincidencias,comando,tituloLote,destinoCaso,leerLotesAsignados} from './tablero.mjs?v=elegir-domicilio-22dic';
+import {diaArgentino,SECCIONES,CAMINO,CRM,TEMPERATURAS,ETAPAS_CONSULTA,fecha,fechaCita,fechaCompleta,lapso,instante,construirTablero,construirFicha,hechosDeFicha,nombreInmobiliaria,coincidencias,comando,tituloLote,destinoCaso,leerLotesAsignados} from './tablero.mjs?v=respuestas-2812';
 import {identidadCanal,puntosDeConsultas} from './canal.mjs';
 function firmaAgencia(datos,seccion,id,compacta=false){
  const {nombre,logo}=identidadCanal(datos,id);
@@ -510,7 +510,7 @@ function estilos(){if(document.querySelector('[data-ld-css]'))return;const l=doc
  hojaLista=new Promise(resolve=>{l.onload=l.onerror=()=>resolve();});
  document.head.append(l);
 }
-export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=false,onData=null,onConfirmar=null}={}){
+export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=false,onData=null,onConfirmar=null,client=null,uid=null}={}){
  document.documentElement?.classList.add("sp-panel-inmo");estilos();root.classList.add('ld');
  let orden='prioridad';try{const saved=localStorage.getItem('sur-leads-orden');if(['prioridad','movimiento','registro-desc','registro-asc'].includes(saved))orden=saved;}catch{}
  const state={pagina:0,selected:null,busqueda:'',propiedad:'',grupo:'',bloque:'',etapa:'',filtroFicha:null,orden};
@@ -567,6 +567,7 @@ export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=
  const paint=(apertura=false)=>{
   if(!datos)return;
   onData?.(datos);
+  avisos?.actualizar(datos.canales||[]);
   const focoNota=document.activeElement&&content.contains(document.activeElement)&&document.activeElement.closest('.lc-notas-consulta [data-id-nota]')?.dataset.idNota;
   const borradores=editores().map(f=>({...f.dataset,texto:f.elements.texto.value,pedir:f.elements.pedir_respuesta?.checked}));
   const lectura=vistas.size?{...datos,notas_consulta:datos.notas_consulta.map(n=>vistas.has(n.id)?{...n,sin_leer:false}:n)}:datos;
@@ -669,13 +670,26 @@ export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=
   if(actualizado&&!disposed)onConfirmar?.(datos);
   return actualizado;
  }
- async function refresh(force=false){
+ async function refresh(force=false,vivo=false){
   if(!api||disposed)return;
-  while(loading){const result=await loading;if(!force||disposed)return result;}
+  while(loading){const result=await loading;if((!force&&!vivo)||disposed)return result;}
   loading=(async()=>{
    try{
-    const next=await leerDatos(api);
-    if(disposed)return false;
+    let next;
+    if(vivo&&datos){
+     // No volver a pedir catálogos, lotes, marcas o estadísticas por cada aviso.
+     // Una lectura completa o una escritura simultánea tiene prioridad.
+     const revision=onConfirmar?.revision?.();
+     if(revision===null||api.pending?.())return false;
+     const secciones=['perfiles','casos','eventos','historia','crm_historia','pedidos','notas_consulta'];
+     const entradas=await Promise.all(secciones.map(async s=>[s,await api.read(s)]));
+     if(disposed||!avisos.activo())return false;
+     if(revision!==onConfirmar?.revision?.()||api.pending?.())return false;
+     const compartido=Object.fromEntries(entradas);
+     onConfirmar?.(compartido,true);
+     next={...datos,...compartido};
+    }else next=await leerDatos(api);
+    if(disposed||avisos&&!avisos.activo())return false;
     const nextSignature=JSON.stringify(next);
     if(nextSignature===signature)return true;
     if(!force&&(dialog||api.pending?.()||notaPendiente()?.value||
@@ -917,6 +931,7 @@ export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=
  // El menú sigue disponible mientras llega la primera lectura de Leads.
  let salirDeInicio;
  const otraSeccion=new Promise(resolve=>{salirDeInicio=resolve;});
+ const avisos=client?.channel?escucharRespuestas(client,uid,()=>refresh(false,true)):null;
  const primeraLectura=datos?paint():refresh(true);
  const listo=Promise.race([primeraLectura,otraSeccion]);
  const clockTimer=setInterval(syncClock,60000);
@@ -952,7 +967,7 @@ export function mountPanel(root,{data=null,api=null,now=()=>Date.now(),readOnly=
   state.selected=null;paint();
   status.textContent=perfilId?'La ficha ya no está disponible.':'Para registrar al interesado, elegí Cargar cliente.';
   content.querySelector('[data-ld="cliente"]')?.focus();
- },refrescar:()=>refresh(true),setView(){retornoPropiedades=null;if(notaPendiente()?.value){status.textContent='Guarde la nota o vacíe el campo antes de volver al listado.';return;}status.textContent='';state.selected=null;paint();},setActive(v){active=v;if(!v){retornoPropiedades=null;salirDeInicio();}},destroy(){salirDeInicio();disposed=true;window.removeEventListener('focus',retomar);document.removeEventListener('visibilitychange',retomar);clearInterval(timer);clearInterval(clockTimer);close();}};
+ },refrescar:()=>refresh(true),setView(){retornoPropiedades=null;if(notaPendiente()?.value){status.textContent='Guarde la nota o vacíe el campo antes de volver al listado.';return;}status.textContent='';state.selected=null;paint();},setActive(v){active=v;if(!v){retornoPropiedades=null;salirDeInicio();}},destroy(){avisos?.cerrar();salirDeInicio();disposed=true;window.removeEventListener('focus',retomar);document.removeEventListener('visibilitychange',retomar);clearInterval(timer);clearInterval(clockTimer);close();}};
 }
 export const mountReadOnly=(root,data,options={})=>mountPanel(root,{data,now:options.now,readOnly:true,onData:options.onData});
 let instance=null;
@@ -970,7 +985,7 @@ export async function mountInmobiliaria(client,{uid,onConfirmar}={}){
  const iconos={config:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',agenda:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v5m8-5v5M7 14h3m3 0h3M7 17h3"/>',canal:'<path d="M3 3v18h18M8 16v-5m5 5V5m5 11V9"/>',"cartera": "<path d=\"M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75\"/>", "propiedades": "<path d=\"M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/><polyline points=\"9,22 9,12 15,12 15,22\"/>", "comunicacion": "<path d=\"M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z\"/>"};nav.querySelectorAll('[data-view]').forEach(b=>{if(labels[b.dataset.view])b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${iconos[b.dataset.view]}</svg>${labels[b.dataset.view]}`;});
  const entry=nav.querySelector('[data-view="cartera"]');if(!entry)throw Error('Entrada de Leads no disponible.');
  if(instance?.uid!==uid){instance?.view.destroy();instance?.observer.disconnect();instance?.root.remove();instance=null;}
- if(!instance){const root=document.createElement('section');root.id='piRoot';main.append(root);const surLogo=nav.querySelector('.ld-partner-logo')?.getAttribute('src')||nav.querySelector('.pa-brand img')?.getAttribute('src');const view=mountPanel(root,{api:panelAPI(client,uid),onConfirmar,onData:datos=>pintarMarca(nav.querySelector('.pa-brand'),datos,surLogo)});const observer=new MutationObserver(()=>{if(instance?.active&&root.hidden)root.hidden=false;});observer.observe(root,{attributes:true,attributeFilter:['hidden']});instance={uid,root,view,observer,active:iniciarEnLeads(nav.dataset.elegida)};
+ if(!instance){const root=document.createElement('section');root.id='piRoot';main.append(root);const surLogo=nav.querySelector('.ld-partner-logo')?.getAttribute('src')||nav.querySelector('.pa-brand img')?.getAttribute('src');const view=mountPanel(root,{api:panelAPI(client,uid),client,uid,onConfirmar,onData:datos=>pintarMarca(nav.querySelector('.pa-brand'),datos,surLogo)});const observer=new MutationObserver(()=>{if(instance?.active&&root.hidden)root.hidden=false;});observer.observe(root,{attributes:true,attributeFilter:['hidden']});instance={uid,root,view,observer,active:iniciarEnLeads(nav.dataset.elegida)};
   delete nav.dataset.elegida;
  }
  if(!main.contains(instance.root))main.append(instance.root);

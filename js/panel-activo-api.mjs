@@ -174,3 +174,89 @@ export function panelAPI(client, uid, storage = sessionStorage) {
   }
   return {read, write, recover, pending, closePending, marcarNotasLeidas};
 }
+
+
+// El aviso es efímero y sin datos. La única fuente de contenido es la lectura
+// autenticada del panel. Descartar siempre el contenido entrante de Realtime.
+async function temaRespuestas(id){
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sp-respuesta-v1/'+id));
+  return 'sp-r-'+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+export async function avisarRespuesta(client,id){
+  if(!id||!client.channel)return;
+  let canal;
+  try{
+    canal=client.channel(await temaRespuestas(id));
+    if(canal.httpSend)await canal.httpSend('actualizar',{});
+    else await canal.send({type:'broadcast',event:'actualizar',payload:{}});
+  }catch{
+    // La escritura ya fue confirmada. Un fallo de transporte no debe duplicarla.
+  }finally{
+    if(canal)try{await client.removeChannel(canal);}catch{}
+  }
+}
+
+export function escucharRespuestas(client,uid,leer){
+  const canales=new Map();
+  let cerrado=false,leyendo=false,pendiente=false,timer,proxima=0,reintentos=0;
+  function programar(){
+    if(cerrado||!pendiente||document.hidden||leyendo||timer)return;
+    timer=setTimeout(async()=>{
+      timer=null;
+      if(cerrado||document.hidden)return;
+      leyendo=true;
+      pendiente=false;
+      proxima=Date.now()+1000;
+      try{
+        if(!await leer()&&reintentos++<3){
+          pendiente=true;
+          proxima=Date.now()+1000*reintentos;
+        }
+      }finally{leyendo=false;programar();}
+    },Math.max(0,proxima-Date.now()));
+  }
+  function avisado(){pendiente=true;reintentos=0;programar();}
+  function volver(){if(!document.hidden&&canales.size)avisado();}
+  function quitar(id){
+    const c=canales.get(id);
+    canales.delete(id);
+    if(c?.canal)void client.removeChannel(c.canal).catch(()=>{});
+  }
+  async function agregar(id){
+    const registro={};
+    canales.set(id,registro);
+    try{
+      const tema=await temaRespuestas(id);
+      if(canales.get(id)!==registro)return;
+      const canal=registro.canal=client.channel(tema);
+      canal.on('broadcast',{event:'actualizar'},()=>{
+        if(canales.get(id)===registro)avisado();
+      }).subscribe(estado=>{
+        if(estado==='SUBSCRIBED'&&canales.get(id)===registro)avisado();
+      });
+    }catch{if(canales.get(id)===registro)quitar(id);}
+  }
+  function actualizar(filas){
+    if(cerrado||!client.channel)return;
+    const ids=new Set(filas.map(c=>c.id).filter(Boolean));
+    for(const id of canales.keys())if(!ids.has(id))quitar(id);
+    for(const id of ids)if(!canales.has(id))void agregar(id);
+  }
+  function cerrar(){
+    cerrado=true;clearTimeout(timer);
+    for(const id of canales.keys())quitar(id);
+    window.removeEventListener('online',volver);
+    window.removeEventListener('pagehide',salir);
+    document.removeEventListener('visibilitychange',volver);
+    auth?.data?.subscription?.unsubscribe();
+  }
+  function salir(e){if(!e.persisted)cerrar();}
+  let auth;
+  auth=client.auth.onAuthStateChange((evento,sesion)=>{
+    if(evento==='SIGNED_OUT'||sesion?.user?.id&&sesion.user.id!==uid)cerrar();
+  });
+  window.addEventListener('online',volver);
+  window.addEventListener('pagehide',salir);
+  document.addEventListener('visibilitychange',volver);
+  return {actualizar,cerrar,activo:()=>!cerrado};
+}

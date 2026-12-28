@@ -1,6 +1,6 @@
-import {leerLotesAsignados,tituloLote} from './panel-inmobiliaria/tablero.mjs';
+import {leerLotesAsignados,tituloLote} from './panel-inmobiliaria/tablero.mjs?v=respuestas-2812';
 import {hcEstado,hcAbrir,hcRango,gestionAgencia,textoAgencia,identidadCanal,resumenCanal,puntosCanal,renderCanal,renderConsultasCanal} from './panel-inmobiliaria/canal.mjs';
-import {letraConsulta,panelAPI, errorText, qaPanel} from './panel-activo-api.mjs';
+import {letraConsulta,panelAPI, errorText, qaPanel} from './panel-activo-api.mjs?v=respuestas-2812';
 import {renderRecorrido} from './panel-activo-recorrido.mjs';
 import * as pd from './panel-inmobiliaria/propiedades.mjs?v=canal-2712';
 import {fichaVenta,gruposFicha,montarFicha} from './panel-inmobiliaria/ficha.mjs';
@@ -49,7 +49,7 @@ export function createPanelRefresher({read,apply,canRefresh,onError}) {
     }
     if(alVolver)pending=null;
     if(background&&!canRefresh(alVolver))return false;
-    const turno=revision;
+    const turno=++revision;
     running=(async()=>{
       try{
         const snapshot=background&&pending?pending:await read();
@@ -68,6 +68,7 @@ export function createPanelRefresher({read,apply,canRefresh,onError}) {
   }
   // focus y visibilitychange pueden anunciar el mismo regreso.
   refresh.alVolver=()=>retorno??=refresh(true,true).finally(()=>{retorno=null;});
+  refresh.revision=()=>running?null:revision;
   refresh.invalidar=()=>{revision++;pending=null;lastJSON=null;};
   return refresh;
 }
@@ -367,7 +368,9 @@ export async function mountActive(client, {uid, name, consultations=[], monthCol
   if(refreshData)await instance.refresh();
   if(!await instance.estilosListos)throw Error('No se pudo cargar el estilo del menú del panel.');
   instance.markChannelUpdated();
-  return datos=>instance?.recibirCartera(uid,datos);
+  const confirmar=(datos,vivo)=>instance?.recibirCartera(uid,datos,vivo);
+  confirmar.revision=instance.refresh.revision;
+  return confirmar;
 }
 
 const shortDate=v=>v?new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',timeZone:'America/Argentina/Salta'}).format(new Date(v)):'Sin fecha';
@@ -1391,7 +1394,8 @@ sincronizarActividad();
     Condiciones:'Volver al pedido de condiciones',Visita:'Volver al pedido de visita',
     'Búsqueda de propiedades':'Volver a la búsqueda de propiedades'
   })[clasePedido(q)]||'Volver a la solicitud';
-  const estadoSolicitud=q=>({enviado:'Esperando a Sur',respondido:'Respondida',coordinada:'Visita confirmada',realizada:'Visita realizada',declinado:'No coordinada',cancelado:'Cancelada'})[q.estado]||q.estado;
+  const visitaCancelada=q=>q.tipo==='visita'&&q.estado==='cancelado';
+  const estadoSolicitud=q=>visitaCancelada(q)?'Visita cancelada':({enviado:'Esperando a Sur',respondido:'Respondida',coordinada:'Visita confirmada',realizada:'Visita realizada',declinado:'No coordinada',cancelado:'Cancelada'})[q.estado]||q.estado;
   const enBandeja=(q,modo)=>modo==='todos'||(modo==='pendientes')===['enviado','coordinada'].includes(q.estado);
   const fechaBandeja=d=>d?new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Argentina/Salta'}).format(new Date(d)).replaceAll(' de ',' '):'';
   const filaBandeja=q=>{
@@ -1415,7 +1419,7 @@ sincronizarActividad();
     const cabecera=g=>g.c
       ?'<div class="sp-hilo-ref"><h2>'+esc(g.label)+'<small>'+esc(diaConsulta(g.c)?'Consulta del '+diaConsulta(g.c):'')+'</small></h2>'+abrirConsulta(g.c)+'</div>'
       :'<h2>'+esc(g.label)+'</h2>';
-    return [...groups.values()].map(g=>`<section class="pa-communication-group pa-card">${cabecera(g)}${g.items.map(q=>`<article class="pa-communication-item">${filaBandeja(q)}<header class="neo-old"><span>${esc(estadoSolicitud(q))}</span></header><div class="pa-message"><div class="pa-message-meta"><b class="pa-author">${textoAgencia('Vos',identidadCanal(data,q.canal_id).nombre)}</b><time>${date(q.created_at)}</time></div><p>${esc(q.detalle)}</p></div>${q.respuesta?`<div class="pa-message ${q.autor_respuesta==='Inmobiliaria'?'':'is-sur'}"><div class="pa-message-meta"><b class="pa-author ${q.autor_respuesta==='Inmobiliaria'?'':'is-sur'}">${q.autor_respuesta==='Inmobiliaria'?textoAgencia('Vos',identidadCanal(data,q.canal_id).nombre):'Sur Patagonian'}</b><time>${date(q.respondido_at||q.updated_at)}</time>${q.autor_respuesta==='Sur Patagonian'?insigniaSur('sp-picos-firma'):''}</div><p>${esc(q.respuesta)}</p>${driveLink(q.respuesta)}<button type="button" class="pa-text-link" data-regreso-hilo>← ${regresoPedido(q)}</button></div>`:''}${q.fecha_confirmada?'<p class="pa-visit-date">Visita · '+date(q.fecha_confirmada)+'</p>':''}${q.estado==='enviado'?'<details class="pa-inline-more"><summary>Opciones</summary>'+button('cancelar_pedido','Cancelar solicitud',q.id)+'</details>':''}</article>`).join('')}</section>`).join('')||'<p class="pa-empty">No hay pedidos en esta vista.</p>';
+    return [...groups.values()].map(g=>`<section class="pa-communication-group pa-card">${cabecera(g)}${g.items.map(q=>`<article class="pa-communication-item">${filaBandeja(q)}<header class="neo-old"><span>${esc(estadoSolicitud(q))}</span></header><div class="pa-message"><div class="pa-message-meta"><b class="pa-author">${textoAgencia('Vos',identidadCanal(data,q.canal_id).nombre)}</b><time>${date(q.created_at)}</time></div><p>${esc(q.detalle)}</p></div>${q.respuesta?`<div class="pa-message ${q.autor_respuesta==='Inmobiliaria'?'':'is-sur'}"><div class="pa-message-meta"><b class="pa-author ${q.autor_respuesta==='Inmobiliaria'?'':'is-sur'}">${q.autor_respuesta==='Inmobiliaria'?textoAgencia('Vos',identidadCanal(data,q.canal_id).nombre):'Sur Patagonian'}</b><time>${date(q.respondido_at||q.updated_at)}</time>${q.autor_respuesta==='Sur Patagonian'?insigniaSur('sp-picos-firma'):''}</div><p>${esc(q.respuesta)}</p>${driveLink(q.respuesta)}<button type="button" class="pa-text-link" data-regreso-hilo>← ${regresoPedido(q)}</button></div>`:''}${q.fecha_confirmada?'<p class="pa-visit-date">'+(visitaCancelada(q)?'Fecha anterior · ':'Visita · ')+date(q.fecha_confirmada)+'</p>':''}${q.estado==='enviado'?'<details class="pa-inline-more"><summary>Opciones</summary>'+button('cancelar_pedido','Cancelar solicitud',q.id)+'</details>':''}</article>`).join('')}</section>`).join('')||'<p class="pa-empty">No hay pedidos en esta vista.</p>';
   }
   function actorHistory(p,propertyId,selectedCases){
     const cases=(selectedCases||profileCases(p)).filter(c=>c.perfil_id===p.id&&(!propertyId||c.propiedad_id===propertyId)),ids=new Set(cases.map(c=>c.id));
@@ -2497,7 +2501,7 @@ sincronizarActividad();
     if(tool==='visitas'){
       const approved=data.casos.filter(visitaHabilitada);instruction='Proponé una fecha. La visita queda pendiente hasta que Sur la confirme.';
       left=approved.length?`<form data-tool-form="visita"><label>Gestión aprobada<select name="caso_id">${approved.map(c=>`<option value="${c.id}">${esc(c.nombre)} · ${esc(c.propiedad)}</option>`).join('')}</select></label>${field('Fecha tentativa · Argentina','fecha_tentativa','','datetime-local')}${area('Detalle de la visita','detalle')}<button class="pa-button" type="submit">Solicitar coordinación a Sur</button><p class="pa-form-error" role="alert"></p></form>`:'<p>No hay consultas habilitadas para una visita.</p><button class="pa-button" data-go="cartera">Ir a Leads</button>';
-      right='<h3>Solicitudes, turnos y visitas realizadas</h3>'+requestList(data.pedidos.filter(q=>q.tipo==='visita'));
+      right=resultadosVisitas();
     }
     if(tool==='cliente'){
       instruction='Guardá el cliente en tu cartera. Enviar una consulta a Sur es un paso separado.';
@@ -2574,7 +2578,9 @@ sincronizarActividad();
   const taskList=rows=>rows.length?rows.map(t=>`<article class="pa-row"><div><strong>${esc(t.titulo)}</strong><p>${esc(t.nombre)} · ${date(t.vence_at)} (Argentina)</p><small>${esc(t.resultado)}</small></div>${status(t.estado)}${t.estado==='pendiente'?button('tarea','Registrar resultado',t.id):''}${t.caso_id?button('caso','Ver gestión',t.caso_id):button('perfil','Ver interesado',t.perfil_id)}</article>`).join(''):'<p class="pa-empty">No hay acciones en este grupo.</p>';
   const driveLink=text=>pd.enlacesDrive(text).map((url,i,urls)=>
     '<p><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Abrir material enviado por Sur'+(urls.length>1?' '+(i+1):'')+'</a></p>').join('');
-  const requestList=(rows,mostrarEnlaces=true)=>rows.length?rows.map(p=>`<article class="pa-row"><div><strong>${esc(p.nombre||p.propiedad||p.canal_nombre||'Pedido general')}</strong><small>${esc(etiquetaPedido(p))} · enviado ${date(p.created_at)}</small><p>${esc(p.detalle)}</p><small>${p.fecha_realizada?'Realizada: '+date(p.fecha_realizada):p.fecha_confirmada?'Coordinada: '+date(p.fecha_confirmada):p.fecha_tentativa?'Fecha propuesta: '+date(p.fecha_tentativa):''}</small><p>${p.estado==='cancelado'?'Canceló '+esc(p.autor_respuesta||'')+': ':p.respuesta?'Sur: ':''}${esc(p.respuesta)}</p>${mostrarEnlaces?driveLink(p.respuesta):''}</div>${status(p.estado)}${p.estado==='enviado'?button('cancelar_pedido','Cancelar pedido',p.id):''}${p.caso_id?(view==='herramientas'&&['visitas','pedidos'].includes(tool)&&casoActual(p.caso_id)?abrirConsulta(casoActual(p.caso_id)):button('caso','Ver gestión',p.caso_id)):p.perfil_id?button('perfil','Ver interesado',p.perfil_id):''}</article>`).join(''):'<p class="pa-empty">No hay pedidos registrados.</p>';
+  const resultadosVisitas=()=>'<h3>Solicitudes, turnos y visitas realizadas</h3>'+requestList(data.pedidos.filter(q=>q.tipo==='visita'));
+  const fechaAnterior=p=>p.fecha_confirmada?'Fecha anterior · '+date(p.fecha_confirmada):p.fecha_tentativa?'Propuesta cancelada · '+date(p.fecha_tentativa):'';
+  const requestList=(rows,mostrarEnlaces=true)=>rows.length?rows.map(p=>`<article class="pa-row"><div><strong>${esc(p.nombre||p.propiedad||p.canal_nombre||'Pedido general')}</strong><small>${esc(etiquetaPedido(p))} · enviado ${date(p.created_at)}</small><p>${esc(p.detalle)}</p><small>${visitaCancelada(p)?fechaAnterior(p):p.fecha_realizada?'Realizada: '+date(p.fecha_realizada):p.fecha_confirmada?'Coordinada: '+date(p.fecha_confirmada):p.fecha_tentativa?'Fecha propuesta: '+date(p.fecha_tentativa):''}</small><p>${p.estado==='cancelado'?'Canceló '+esc(p.autor_respuesta||'')+': ':p.respuesta?'Sur: ':''}${esc(p.respuesta)}</p>${mostrarEnlaces?driveLink(p.respuesta):''}</div>${status(visitaCancelada(p)?'Visita cancelada':p.estado)}${p.estado==='enviado'?button('cancelar_pedido','Cancelar pedido',p.id):''}${p.caso_id?(view==='herramientas'&&['visitas','pedidos'].includes(tool)&&casoActual(p.caso_id)?abrirConsulta(casoActual(p.caso_id)):button('caso','Ver gestión',p.caso_id)):p.perfil_id?button('perfil','Ver interesado',p.perfil_id):''}</article>`).join(''):'<p class="pa-empty">No hay pedidos registrados.</p>';
   const history=rows=>rows.length?`<ol class="pa-history">${[...rows].sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(e=>`<li><strong>${esc(e.autor)} · ${esc(eventLabels[e.accion]||e.accion.replaceAll('_',' '))}</strong><small>${date(e.created_at)}</small><p>${esc((e.detalle.seguimiento?e.detalle.seguimiento+' · ':'')+(e.detalle.texto||e.detalle.resultado||e.detalle.respuesta||e.detalle.motivo||e.detalle.mensaje||e.detalle.detalle||e.detalle.titulo||e.detalle.busqueda||e.detalle.nombre||'Cambio registrado'))}</p></li>`).join('')}</ol>`:'<p class="pa-empty">Sin movimientos todavía.</p>';
 
   function confirmarDescarte(titulo,aviso,accion,confirmar,volver){
@@ -3307,8 +3313,29 @@ sincronizarActividad();
   });
   // Leads volvió a leer las secciones compartidas al guardar. Se mantiene el
   // informe del canal y se descartan las lecturas anteriores que sigan en vuelo.
-  function recibirCartera(actor,datos){
-    if(uid!==actor||!ready)return;
+  function recibirCartera(actor,datos,vivo=false){
+    if(uid!==actor||!ready||sesionCerrada)return;
+    if(vivo){
+      if(Object.keys(datos).every(k=>JSON.stringify(data[k])===JSON.stringify(datos[k])))return;
+      // Descartar también una lectura de fondo anterior aplazada por edición.
+      refresh.invalidar();
+      data=integrarLecturaLeads(data,datos);
+      if(document.body.classList.contains('ld-active'))return;
+      const visitas=view==='herramientas'&&tool==='visitas';
+      if(visitas&&$('#paWork [data-tool-form="visita"]')){
+        // Conservar intactos la consulta elegida, la fecha y el borrador.
+        const resultado=$('#paWork .pa-tool-result');
+        if(resultado)resultado.innerHTML=resultadosVisitas();
+        return;
+      }
+      if(visitas||view==='comunicacion'||view==='agenda'){
+        const {scrollX,scrollY}=window,aviso=$('#paNotice')?.textContent;
+        render({preserveJourney:true});resize();
+        if(aviso)notify(aviso);
+        window.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
+      }
+      return;
+    }
     refresh.invalidar();
     data=integrarLecturaLeads(data,datos);
     if((view==='propiedades'||view==='canal')&&!document.body.classList.contains('ld-active')&&!editing()){
