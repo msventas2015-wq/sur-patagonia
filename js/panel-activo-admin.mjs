@@ -204,13 +204,16 @@ async function antecedentesCaso(api,c,separarNotas=false,actuales=[],destino=nul
     const letra=n.caso_id&&letraConsulta(c.orden_consulta);
     add(n,letra?'Manual '+letra+' · '+destino:destino,n.texto,separarNotas&&n.caso_id===c.id);
   }
-  // Sólo el mensaje anterior y las devoluciones. La derivación vigente ya está en la ficha.
+  // La derivación vigente ya está en la ficha. Incluir las alternativas mostradas en esta consulta.
   const historial=eventos.filter(e=>e.caso_id===c.id&&e.perfil_id===c.perfil_id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
   let actual=true;
   for(const e of historial){
     if(['enviar','enviar_borrador','reenviar'].includes(e.accion)){
       if(actual&&e.detalle?.mensaje?.trim()===c.mensaje?.trim()){actual=false;continue;}
       add(e,'Derivación anterior',e.detalle?.mensaje);
+    }else if(e.accion==='mostrar_propiedad'){
+      const d=e.detalle||{};
+      add({...e,created_at:d.fecha||e.created_at},'Sur · Propiedad mostrada',[d.propiedad_titulo,d.texto].filter(Boolean).join(' · '));
     }else if(e.accion==='corregir')add(e,'Sur · Pedido de corrección',e.detalle?.motivo);
     else if(e.accion==='contacto_validacion')add(e,'Sur · Intento de contacto',e.detalle?.motivo);
   }
@@ -324,7 +327,7 @@ function armarBandeja(casos,pedidos,notas,eventos,ahora){
   for(const e of eventos.slice().sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at))){
     const d=e.detalle||{},p=pedidosId.get(e.pedido_id),c=casosId.get(e.caso_id);
     if(c&&['enviar','enviar_borrador','reenviar','contacto_validacion'].includes(e.accion)){
-      ultimos.set(c.id,e);
+      ultimos.set(c.id,{accion:e.accion,created_at:e.accion==='contacto_validacion'?ultimos.get(c.id)?.created_at||c.created_at:e.created_at});
       if(e.accion!=='contacto_validacion')mensajes.set(c.id,d.mensaje);
     }
     if(!Object.hasOwn(etiquetas,e.accion))continue;
@@ -489,7 +492,7 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
     deck.onscroll=()=>{posiciones[k]=deck.scrollTop;};
   }
   function abrirLibro(modo){
-    archivo={...filtroInicial(),canal:filtro.canal,modo};
+    archivo={...filtroInicial(),canal:filtro.canal,q:filtro.q,modo};
     pintarLibro();
     libro.showModal();
   }
@@ -660,7 +663,8 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
   }
   function reiniciar(){paginas.fill(0);posiciones.fill(0);lista();}
   async function accion(e){
-    const b=e.target.closest('button');if(!b||busy||!activo)return;
+    const b=e.target.closest('button');if(!b||!activo)return;
+    if(busy){note('Actualizando solicitudes. Volvé a intentar en unos segundos.');return;}
     const d=b.dataset;
     try{
       if('refresh' in d){lastResult='';await refresh();return;}
@@ -785,7 +789,8 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
     dialog.querySelector('form').onsubmit=async e=>{
       e.preventDefault();
       const f=e.target;
-      if(f.dataset.busy||!activo||busy)return;
+      if(f.dataset.busy||!activo)return;
+      if(busy){f.querySelector('.pa-form-error').textContent='Esperá que termine la actualización y volvé a guardar.';return;}
       const valores=Object.fromEntries(new FormData(f));
       if(Object.values(valores).some(v=>v&&!v.trim())){
         f.querySelector('.pa-form-error').textContent='Revisá los campos que solo tienen espacios.';return;
@@ -830,12 +835,18 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
     const turno=++apertura;
     lastResult='';
     if(kind==='Clientes') {
-      const c=cases.find(c=>c.id===id&&c.estado==='aprobada'&&c.contacto_id);if(!c)throw Error('PANEL_VERSION_CAMBIO');
+      const anterior=datos?.casosId.get(id),[c]=await api.read('casos',id);
+      if(!activo||turno!==apertura)return;
+      if(!anterior||c?.id!==id||c.estado!=='aprobada'||!c.contacto_id||anterior.contacto_id!==c.contacto_id||anterior.canal_id!==c.canal_id)throw Error('PANEL_VERSION_CAMBIO');
       const properties=(await api.read('propiedades_admin')).filter(p=>p.id!==c.propiedad_id).sort((a,b)=>String(a.titulo).localeCompare(String(b.titulo),'es'));
       if(!activo||turno!==apertura||dialog.open)return;
       const notes=shared.filter(n=>n.perfil_id===c.perfil_id&&n.canal_id===c.canal_id&&!n.pedido_id&&(!n.caso_id||n.caso_id===c.id));
       form('Registrar otra propiedad mostrada',contexto(c)+`${notes.length?'<details><summary>Notas compartidas · '+notes.length+'</summary>'+notes.map(n=>'<p>'+esc(n.texto)+'<small> · '+date(n.created_at)+'</small></p>').join('')+'</details>':''}<label>Propiedad mostrada<select name="propiedad_mostrada_id" required><option value="">Elegir propiedad</option>${properties.map(p=>`<option value="${p.id}">${esc(p.titulo)}</option>`).join('')}</select></label>${input('Cuándo se mostró · Argentina','fecha','datetime-local')}${textarea('Qué pasó y cómo sigue · visible para la inmobiliaria','texto')}`,
-        v=>api.write('mostrar_propiedad',{id:c.id,version:c.version,...v,fecha:new Date(v.fecha+'-03:00').toISOString()}),c);
+        async v=>{
+          const recibo=await api.write('mostrar_propiedad',{id:c.id,version:c.version,...v,fecha:new Date(v.fecha+'-03:00').toISOString()});
+          if(activo)document.dispatchEvent(new CustomEvent('crm-propiedad-mostrada',{detail:{contactoId:c.contacto_id,casoId:c.id}}));
+          return recibo;
+        },c);
       dialog.querySelector('[type=submit]').textContent='Guardar propiedad';
     } else if(kind==='Ingresos') {
       const [rows,identity]=await Promise.all([api.read('casos',id),api.read('identidad',id)]),c=rows[0];
@@ -864,7 +875,14 @@ function createAdmin(client,uid,reload,referenciaWeb,canalesCRM,verFicha) {
       };
       decision.onchange();
     } else {
-      const p=requests.find(p=>p.id===id);if(!p||!['enviado','coordinada'].includes(p.estado))throw Error('PANEL_VERSION_CAMBIO');
+      let p=datos?.pedidosId.get(id);
+      if(p?.caso_id){
+        const fresh=(await api.read('pedidos',p.caso_id)).find(q=>q.id===id);
+        if(!activo||turno!==apertura)return;
+        if(!fresh||fresh.caso_id!==p.caso_id||fresh.canal_id!==p.canal_id||fresh.tipo!==p.tipo)throw Error('PANEL_VERSION_CAMBIO');
+        p=fresh;
+      }
+      if(!p||!['enviado','coordinada'].includes(p.estado))throw Error('PANEL_VERSION_CAMBIO');
       const tipo=p.tipo==='visita'?2:3;
       if(tipo===2){
         const c=datos.casosId.get(p.caso_id);

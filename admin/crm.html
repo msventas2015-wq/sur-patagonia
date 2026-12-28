@@ -892,6 +892,7 @@ html:not(#_):not(#__):not(#___) body .admin-main :is(.crm-kpi,.crm-filtros,.crm-
 .bs-recovery{order:2;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding:0 12px;margin-top:auto}
 .bs-recovery button{font-size:12px}
 #paAdminNotice:not(:empty){padding:2px 16px 12px;color:#d9dee4;font-size:13px}
+#fxAntecedentes>p[role=status]{font:600 14px/1.45 Inter,system-ui,sans-serif;margin:14px 0;color:#f5f3f0}
 #fxAntecedentes [data-bs-mostrar]{display:block;margin:18px 0 0;min-height:44px;font-size:13px}
 dialog.bs-ui{position:fixed;margin:auto;inset:0;padding:0;max-width:100%;max-height:94dvh;border:1px solid #ffffff25;border-radius:16px;box-shadow:0 24px 70px #0008;background:#171a1f;color:#f5f3f0;overscroll-behavior:contain}
 dialog.bs-ui::backdrop{background:rgba(6,8,11,.75);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
@@ -916,7 +917,7 @@ dialog.bs-detail textarea{min-height:104px;resize:vertical;background:#16191d;fo
 dialog.bs-detail footer{flex:none;padding:14px 22px;flex-wrap:wrap;gap:6px;display:flex;align-items:center;border-top:1px solid var(--line)}
 dialog.bs-detail button{min-height:44px;font-size:13px}
 dialog.bs-detail .pa-primary{padding:10px 17px;color:#0c0c0e;background:linear-gradient(135deg,#c9a84c,#e8c96a)}
-dialog.bs-detail .pa-primary.bs-cancelar{color:white;background:#ad3038}
+dialog.bs-detail .pa-primary.bs-cancelar{color:#160a0a;background:#e56868}
 dialog.bs-detail h3{font:650 14px/1.45 Inter,system-ui,sans-serif;letter-spacing:0;margin:18px 0 6px}
 dialog.bs-detail .pa-ante>summary{flex-wrap:wrap;gap:8px}
 .bs-detail .pa-form-error:not(:empty){margin-top:14px;font-size:14px;color:#ffacac}
@@ -2762,6 +2763,34 @@ document.getElementById('fxAntecedentes').addEventListener('click',async e => {
   try { await gestionInmobiliaria.registrarOtraPropiedad(b.dataset.bsMostrar) }
   catch { window.alert('No se pudo abrir la consulta. Actualizá la bandeja y volvé a intentar.') }
   finally { b.disabled = false }
+})
+
+document.addEventListener('crm-propiedad-mostrada', async ({detail}) => {
+  const {contactoId,casoId} = detail
+  const cont = document.getElementById('fxAntecedentes')
+  const boton = cont.querySelector('[data-bs-mostrar]')
+  if (_modalId !== contactoId || boton?.dataset.bsMostrar !== casoId) return
+  const turno = turnoAntecedentes
+  const aviso = document.createElement('p')
+  aviso.setAttribute('role','status')
+  aviso.tabIndex = -1
+  aviso.textContent = 'Propiedad mostrada registrada. Actualizando antecedentes…'
+  cont.prepend(aviso)
+  boton.disabled = true
+  try {
+    const html = await gestionInmobiliaria.leerAntecedentes(supabase,session.user.id,contactoId,'manual')
+    if (_modalId !== contactoId || turno !== turnoAntecedentes) return
+    const fragmento = document.createElement('template')
+    fragmento.innerHTML = html
+    if (fragmento.content.querySelector('[data-bs-mostrar]')?.dataset.bsMostrar !== casoId) throw Error()
+    // Se conserva el borrador de comunicación de la ficha, separado de los antecedentes.
+    fragmento.content.querySelectorAll('[data-interes-inicial],[data-notas-consulta]').forEach(n => n.remove())
+    cont.replaceChildren(aviso,fragmento.content)
+    aviso.textContent = 'Propiedad mostrada registrada en esta consulta.'
+  } catch {
+    aviso.textContent = 'La propiedad ya se registró. Volvé a abrir la ficha para actualizar los antecedentes.'
+  }
+  if (aviso.isConnected && _modalId === contactoId) aviso.focus()
 })
 function pintarAvisosConsulta() {
   document.querySelectorAll('.crm-card[data-id]').forEach(card => {
