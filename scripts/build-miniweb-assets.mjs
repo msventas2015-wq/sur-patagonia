@@ -28,7 +28,7 @@ const cambios = {
   "js/panel-inmobiliaria/index.mjs": "4d714c8075b9f48ec0338b1ffa42071ba4aa5ec98fd9ee71c917eb6d8add50db",
   "js/panel-inmobiliaria/pdf.mjs": "2fd23edc6a653273ef65d66d765b7c1780cc857668039c889e8b225a7aa61b8e",
   "js/panel-inmobiliaria/perfil.mjs": "8fbc595e5bf944d0c49efc037d9a736008e18bbb1ed3c3090771b93f0656708b",
-  "js/panel-inmobiliaria/propiedades.mjs": "e225a788260beaadd3b96fcbb9269a61d6f9e3b23768cab0cccdd2aee1096cca",
+  "js/panel-inmobiliaria/propiedades.mjs": "7ddb475b84d88a2c62184834b8449efbe5bc4d4116cf85df745a2cc41db517f0",
   "js/panel-inmobiliaria/tablero.mjs": "3b05b1cf151040a9eb97870515ec7cda3dbe17f19dc1a6ae0c9b5899639728ec",
   "js/panel-inmobiliaria/vista-pdf.mjs": "48e8bcc3421730f5de19c268e7ce9a6710a4ede3cef635661420d25552117878",
   "js/pdf-sur.mjs": "027fdf42b262a3cf1f03d794b1afde9cfed0df751e9e812956782e0e53042060",

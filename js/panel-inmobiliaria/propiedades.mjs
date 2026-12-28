@@ -514,7 +514,7 @@ function graficar(caja){
      ?` C${x1+avance} ${ys[j-1]+m[j-1]/3},${x2-avance} ${ys[j]-m[j]/3},${x2} ${ys[j]}`
      :` C${x1+avance} ${ys[j-1]},${x2-avance} ${ys[j]},${x2} ${ys[j]}`;
    d+=segmento;
-   if(azul&&!oculta&&lista[j].e===lista[j].w&&lista[j-1].e===lista[j-1].w&&(lista[j].e||lista[j-1].e))encimadas+='M'+x1+' '+y1+segmento;
+   if(azul&&!oculta&&lista[j].e===lista[j].w&&lista[j-1].e===lista[j-1].w&&(lista[j].e||lista[j-1].e))encimadas+='M'+x1+' '+ys[j-1]+segmento;
   }
   if(azul&&n>1)html+=`<path d="${d} L${der} ${base} L${izq} ${base} Z" fill="url(#paRelleno)"/>`;
   if(encimadas)html+=`<path d="${encimadas}" stroke="#7aaeff" stroke-width="4" fill="none" stroke-linecap="round"/>`;
