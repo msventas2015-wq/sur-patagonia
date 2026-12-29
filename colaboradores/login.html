@@ -171,6 +171,7 @@
 </div>
 
 <script type="module">
+  import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
   import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 
   // Sesión separada del admin
@@ -181,10 +182,15 @@
   )
 
   // Si ya está logueado como colaborador, redirigir según tipo_acceso
-  const { data: { session } } = await supabase.auth.getSession()
+  const { data: { session }, error: errorSesion } = await sesionColaborador(supabase)
+  if (errorSesion) {
+    const aviso = document.getElementById('errorMsg')
+    aviso.textContent = 'No se pudo verificar tu sesión. Volvé a ingresar.'
+    aviso.classList.add('visible')
+  }
   if (session) {
     const meta = session.user.app_metadata || {}
-    if (meta.rol === 'colaborador') {
+    if (meta.rol === 'colaborador' && (meta.tipo_acceso !== 'desarrollador' || meta.proyecto_slug)) {
       const rutasPorTipo = {
         desarrollador: 'desarrollador.html',
         propietario: 'propietario.html',
@@ -222,7 +228,13 @@
       return
     }
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user }, error: verificacion } = await supabase.auth.getUser()
+    if (verificacion || !user) {
+      btn.disabled = false
+      btn.textContent = 'Ingresar'
+      showError('No se pudo verificar tu sesión. Volvé a ingresar.')
+      return
+    }
     const meta = user.app_metadata || {}
     if (meta.rol !== 'colaborador') {
       await supabase.auth.signOut()
@@ -234,6 +246,12 @@
     const tipo = meta.tipo_acceso
 
     // Desarrolladores no necesitan canal
+    if (tipo === 'desarrollador' && !meta.proyecto_slug) {
+      btn.disabled = false
+      btn.textContent = 'Ingresar'
+      showError('El acceso requiere un proyecto asignado. Contactá a Sur Patagonian.')
+      return
+    }
     if (tipo === 'desarrollador') {
       location.href = 'desarrollador.html'
       return

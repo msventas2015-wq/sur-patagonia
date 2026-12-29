@@ -1323,7 +1323,8 @@
 
 <script type="module">
 import { canalVisible, canalEnCatalogo, crearFiltroDeCatalogo } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
   import { aplicarConfigVisual, leerConfigVisual } from '../js/panel-config.js'
 
 
@@ -1334,22 +1335,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   )
 
   // La sesión identifica al usuario. La base comprueba su vínculo actual con el canal.
+  const sesionInicial = await sesionColaborador(supabase)
   async function resolverPanel() {
+    if (sesionInicial.error) return 'sesion'
     if (location.origin !== 'https://surpatagonian.com' || supabase.supabaseUrl !== 'https://wajkfydxutptcvvfwrvq.supabase.co') return false
     try {
-      const {data, error} = await supabase.auth.getSession()
-      if (error) return 'sesion'
-      const usuario = data?.session?.user
-      let meta = usuario?.app_metadata
-      // Una sesión previa a la asignación puede conservar el tipo vacío.
-      // Renovar una vez. Sólo la autoridad de la misma cuenta decide el acceso.
-      if (meta?.rol === 'colaborador' && !meta.tipo_acceso) {
-        const idAnterior = usuario.id
-        const renovada = await supabase.auth.refreshSession()
-        const actual = renovada.data?.session?.user
-        if (renovada.error || !idAnterior || actual?.id !== idAnterior) return 'sesion'
-        meta = actual.app_metadata
-      }
+      const meta = sesionInicial.data?.session?.user?.app_metadata
       if (meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
       const permiso = await supabase.rpc('rpc_panel_habilitado_v1')
       return !permiso.error && typeof permiso.data === 'boolean' ? permiso.data : null
@@ -1853,7 +1844,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   }
 
   ;(async () => {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+    const { data: { session }, error: sessionError } = sesionInicial
     if (sessionError) {
       document.getElementById('mainContent').innerHTML = '<div class="empty-msg">No se pudo verificar tu sesión. Recargá la página o volvé a ingresar.</div>'
       return
