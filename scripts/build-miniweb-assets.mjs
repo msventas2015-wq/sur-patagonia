@@ -17,7 +17,7 @@ const cambios = {
   "admin/crm.html": "e486b56b53cac89f8a3631cef7437a946b6ea213807254876b778673f54e21e6",
   "admin/nuevo-canal.html": "4e1f308256792193dc44c86c50ea27e81a297a1b5da05bf5ee910a8f60cb629a",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
-  "colaboradores/index.html": "30911525d2b9b99585f6c6b39d5ed745a3895a99436a9a476f3fbcb19b8604a2",
+  "colaboradores/index.html": "b68ad0e697969d849e151dbc8695fcce267c0717a8d68abde3eb39164ae5ded8",
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",

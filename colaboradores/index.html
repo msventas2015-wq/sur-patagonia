@@ -1895,6 +1895,31 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
     }
 
     const esPasivo  = meta.tipo_acceso === 'pasivo'
+    // Las páginas posteriores suman actividad sin convertirse en escaneos ni en clics.
+    // Las claves son las visitas del lote actual, también al restaurar una carga anterior.
+    const origenPagina = new WeakMap()
+    const esInteraccionPanel = v => esEntrada(v) || (esPasivo && origenPagina.has(v))
+    async function completarVisitasPasivas(filas, comercios, referencias) {
+      const propios = new Set(comercios.filter(c => canalVisible(c)).map(c => c.id))
+      const puntos = new Set(referencias.filter(r => propios.has(r.canal_id)).map(r => r.codigo))
+      const visibles = filas.filter(v => puntos.has(v.canal_ref))
+      const paginas = visibles.filter(v => v.canal_via === null)
+      for (let i = 0; i < paginas.length; i += 400) {
+        const lote = new Map(paginas.slice(i, i + 400).map(v => [v.id, v]))
+        const { data, error } = await supabase.rpc('rpc_pasivo_navegacion_v1', { p_visitas: [...lote.keys()] })
+        if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+          throw new Error('No se pudo comprobar la actividad de tus comercios.')
+        }
+        for (const [id, via] of Object.entries(data)) {
+          if (!lote.has(id) || (via !== 'qr' && via !== 'link')) {
+            throw new Error('No se pudo validar la actividad de tus comercios.')
+          }
+          origenPagina.set(lote.get(id), via)
+        }
+      }
+      return visibles
+    }
+
     const canalesVisiblesPanel = () => canales.filter(c => canalVisible(c))
     let codigos   = canales.map(c => c.codigo)
     let ahora     = new Date()
@@ -1971,6 +1996,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
       ;[visitas, contactos, campanasRows, misMensajes, relacionesPropiedadRows] = await Promise.all(cargas)
       const enCatalogo = crearFiltroDeCatalogo(canales, misRefs)
       visitas = visitas.filter(enCatalogo)
+      if (esPasivo) visitas = await completarVisitasPasivas(visitas, canales, misRefs)
       contactos = contactos.filter(enCatalogo)
       campanasRows = campanasRows.filter(canalEnCatalogo)
       validarRelacionesPropiedad(relacionesPropiedadRows, misRefs)
@@ -2149,7 +2175,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
     // Los puntos QR son segmentacion interna de administracion y no se
     // exponen al aliado. Cada comercio suma las visitas de todos sus puntos.
     let comerciosDelAliado = canalesVisiblesPanel().map(c => {
-      const refs = misSlots.filter(s => s.canal_id === c.id && s.activo !== false)
+      const refs = misSlots.filter(s => s.canal_id === c.id && (esPasivo || s.activo !== false))
       const principal = refs.find(r => r.punto_tipo === 'principal') || refs[0]
       return {
         codigo: c.codigo,
@@ -2330,7 +2356,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         </div>`
       }).join('')
     }
-    let totalScans = visitas.filter(esEntrada).length
+    let totalScans = visitas.filter(esInteraccionPanel).length
 
     // Campaña activa por canal
     const campanaActiva = {}
@@ -2515,7 +2541,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
     const datosComercioPasivo = canal => {
       const referenciasCanal = (misSlots || []).filter(r => r.canal_id === canal.id)
       const codigosCanal = new Set([canal.codigo, ...referenciasCanal.map(r => r.codigo)])
-      const visitasCanal = visitas.filter(v => codigosCanal.has(v.canal_ref) && esEntrada(v))
+      const visitasCanal = visitas.filter(v => codigosCanal.has(v.canal_ref) && esInteraccionPanel(v))
       const contactosCanal = contactos.filter(c => codigosCanal.has(c.canal_ref))
       const principal = referenciasCanal.find(r => r.codigo === canal.codigo && r.punto_tipo === 'principal')
         || referenciasCanal.find(r => r.activo !== false)
@@ -2538,7 +2564,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
             <div class="pv-comercio-identidad"><span class="pv-comercio-color"></span><div class="pv-comercio-nombre">${esc(canal.nombre)}</div></div>
             <div class="pv-comercio-geo">${esc(geo)}</div>
             <div class="pv-comercio-metricas">
-              <div class="pv-comercio-metrica"><strong>${d.visitasCanal.length.toLocaleString('es-AR')}</strong><span>Clics</span></div>
+              <div class="pv-comercio-metrica"><strong>${d.visitasCanal.length.toLocaleString('es-AR')}</strong><span>Interacciones</span></div>
               <div class="pv-comercio-metrica"><strong>${d.contactosCanal.length.toLocaleString('es-AR')}</strong><span>Consultas</span></div>
             </div>
             <div class="pv-comercio-destino">
@@ -2614,7 +2640,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
           <div class="pv-titular-card" style="--pv-c:#6495ed">
             <div class="pv-titular-label">Interacciones totales</div>
             <div class="pv-titular-n pv-flip-num">${mkFlip(totalScans, '#7aaeff')}</div>
-            <div class="pv-titular-sub">QR, enlaces y entradas directas combinadas de todos tus comercios.</div>
+            <div class="pv-titular-sub">Ingresos por QR o enlace y páginas vistas en tus comercios.</div>
           </div>
           <div class="pv-titular-card" style="--pv-c:#c9a84c">
             <div class="pv-titular-label">Consultas totales</div>
@@ -2656,7 +2682,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
       const m = metricasPasivo(contactos)
       const monograma = (canal.nombre || 'SP').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase()
 
-      // Flip clock — datos: totalScans (clics), registrosActivos — sin queries adicionales
+      // Flip clock — datos: totalScans (interacciones), registrosActivos — sin queries adicionales
       const totalRegistrosActivos = contactos.filter(c => c.estado !== 'descartado').length
       const mkFlip = (num, color) => String(num).split('').map((d, i) =>
         `<span class="pv-flip-digit" style="--fc:${color};animation-delay:${(i * 0.07).toFixed(2)}s">${d}</span>`
@@ -2741,7 +2767,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
           <div class="pv-titular-card" style="--pv-c:#6495ed">
             <div class="pv-titular-label">Interacciones</div>
             <div class="pv-titular-n pv-flip-num">${mkFlip(totalScans, '#7aaeff')}</div>
-            <div class="pv-titular-sub">QR, enlace y entradas directas atribuidas a tu canal.</div>
+            <div class="pv-titular-sub">Ingresos por QR o enlace y páginas vistas desde tu canal.</div>
           </div>
           <div class="pv-titular-card" style="--pv-c:#c9a84c">
             <div class="pv-titular-label">Consultas</div>
@@ -2882,11 +2908,11 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
       const finActual = new Date(hoy0.getTime() + 86400000)
       const enActual = fila => { const d = new Date(fila.created_at); return d >= corte30 && d < finActual }
       const enAnterior = fila => { const d = new Date(fila.created_at); return d >= corte60 && d < corte30 }
-      const v30 = visitas.filter(v => esEntrada(v) && enActual(v)).length
+      const v30 = visitas.filter(v => esInteraccionPanel(v) && enActual(v)).length
       const v30Digital = visitas.filter(v => esEntrada(v) && enActual(v)).length
       const qr30 = visitas.filter(v => clasificarVia(v) === 'qr' && enActual(v)).length
       const c30 = contactos.filter(enActual).length
-      const vAnt = visitas.filter(v => esEntrada(v) && enAnterior(v)).length
+      const vAnt = visitas.filter(v => esInteraccionPanel(v) && enAnterior(v)).length
       const vAntDigital = visitas.filter(v => esEntrada(v) && enAnterior(v)).length
       const cAnt = contactos.filter(enAnterior).length
       const c30Web = contactos.filter(c => esConsultaAtribuida(c) && enActual(c)).length
@@ -2922,7 +2948,9 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
 
     function renderActividadReciente(contactos, limite = 8) {
       const eventos = [
-        ...visitas.filter(esEntrada).map(v => {
+        ...visitas.filter(esInteraccionPanel).map(v => {
+          const origen = origenPagina.get(v)
+          if (origen) return { fecha:v.created_at, tipo:origen, texto:origen === 'qr' ? 'Página vista desde QR' : 'Página vista desde enlace' }
           const via = clasificarVia(v)
           return { fecha:v.created_at, tipo:via === 'qr' ? 'qr' : via === 'link' ? 'link' : '', texto:via === 'qr' ? 'Clic desde QR físico' : via === 'link' ? 'Clic desde enlace digital' : via === 'sin_via' ? 'Interacción sin vía registrada' : 'Interacción directa' }
         }),
@@ -3664,7 +3692,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
             </div>
             <div class="pv-actividad-copy">
               <div class="pv-sec-titulo">Actividad en el tiempo</div>
-              <div class="pv-sec-sub">Clics y consultas reales generadas por tu QR y enlace.</div>
+              <div class="pv-sec-sub">Interacciones y consultas por QR o enlace.</div>
             </div>
           </div>
           <div class="pv-flt-custom" id="pvFltCustom" style="display:none;">
@@ -3680,7 +3708,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
             <div class="pv-live-right">
               <div class="pv-live-stat">
                 <div class="pv-live-stat-n blue" id="pvLiveScans4">0</div>
-                <div class="pv-live-stat-l" id="pvLiveScansL">Hoy · clics</div>
+                <div class="pv-live-stat-l" id="pvLiveScansL">Hoy · interacciones</div>
               </div>
               <div class="pv-live-stat">
                 <div class="pv-live-stat-n gold" id="pvLiveConsultas4">0</div>
@@ -3724,7 +3752,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         const bloqueIni = new Date(cursor)
         const bloqueFin = new Date(Math.min(fin.getTime() + 1, bloqueIni.getTime() + bloqueDias * 86400000))
         labelsEvol.push(bloqueIni.toLocaleDateString('es-AR', { day:'2-digit', month:'2-digit', timeZone:TZ_AR }))
-        dataScans.push(visitas.filter(v => { if (!esEntrada(v)) return false; const d = new Date(v.created_at); return d >= bloqueIni && d < bloqueFin }).length)
+        dataScans.push(visitas.filter(v => { if (!esInteraccionPanel(v)) return false; const d = new Date(v.created_at); return d >= bloqueIni && d < bloqueFin }).length)
         dataConsultas.push(contactos.filter(c => { if (!esConsultaAtribuida(c)) return false; const d = new Date(c.created_at); return d >= bloqueIni && d < bloqueFin }).length)
       }
       return { labelsEvol, dataScans, dataConsultas }
@@ -3887,7 +3915,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         const scansLEl = document.getElementById('pvLiveScansL')
         const consultasLEl = document.getElementById('pvLiveConsultasL')
         if (tagEl) tagEl.textContent = 'En vivo · actividad del día'
-        if (scansLEl) scansLEl.textContent = 'Hoy · clics'
+        if (scansLEl) scansLEl.textContent = esPasivo ? 'Hoy · interacciones' : 'Hoy · clics'
         if (consultasLEl) consultasLEl.textContent = 'Hoy · consultas'
 
         const VENTANA = 15 // minutos por bucket
@@ -3901,7 +3929,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         const bucketCons  = new Array(numBuckets).fill(0)
         const inHoy = (iso) => { const d=new Date(iso); return d>=hoyB0&&d<=ahoraMin }
         visitas.forEach(v => {
-          if (!esEntrada(v)) return
+          if (!esInteraccionPanel(v)) return
           if (!inHoy(v.created_at)) return
           const m=minutoDelDiaAR(v.created_at)
           const b=Math.floor(m/VENTANA); if(b<numBuckets) bucketScans[b]++
@@ -3924,7 +3952,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         const slotLinesHoy = []
         if (multiSlot) {
           unidades.forEach(unidad => {
-            const visCom = visitas.filter(v => esEntrada(v) && unidad.codigos.has(v.canal_ref) && inHoy(v.created_at))
+            const visCom = visitas.filter(v => esInteraccionPanel(v) && unidad.codigos.has(v.canal_ref) && inHoy(v.created_at))
             const arr = new Array(numBuckets).fill(0)
             visCom.forEach(v => { const m=minutoDelDiaAR(v.created_at); const b=Math.floor(m/VENTANA); if(b<numBuckets) arr[b]++ })
             slotLinesHoy.push({ key: unidad.key, codigo: unidad.codigo, nombre: unidad.nombre, color: unidad.color, data: arr })
@@ -3988,7 +4016,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
 
         // Contadores en vivo
         const refrescarContadores = () => {
-          setText('pvLiveScans4', visitas.filter(v=>esEntrada(v)&&new Date(v.created_at)>=hoyB0&&new Date(v.created_at)<=fechaHasta).length)
+          setText('pvLiveScans4', visitas.filter(v=>esInteraccionPanel(v)&&new Date(v.created_at)>=hoyB0&&new Date(v.created_at)<=fechaHasta).length)
           setText('pvLiveConsultas4', contactos.filter(c=>esConsultaAtribuida(c)&&new Date(c.created_at)>=hoyB0&&new Date(c.created_at)<=fechaHasta).length)
         }
         refrescarContadores()
@@ -4019,7 +4047,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
             _buckets.push({ bIni, bFin })
           }
           unidades.forEach(unidad => {
-            const visCom = visitas.filter(v => esEntrada(v) && unidad.codigos.has(v.canal_ref))
+            const visCom = visitas.filter(v => esInteraccionPanel(v) && unidad.codigos.has(v.canal_ref))
             const arr = _buckets.map(({ bIni, bFin }) =>
               visCom.filter(v => { const d = new Date(v.created_at); return d >= bIni && d < bFin }).length
             )
@@ -5237,7 +5265,9 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
       return {
         canales: canalesNuevos,
         referencias: referenciasNuevas,
-        visitas: visitasNuevas.filter(enCatalogo),
+        visitas: esPasivo
+          ? await completarVisitasPasivas(visitasNuevas.filter(enCatalogo), canalesNuevos, referenciasNuevas)
+          : visitasNuevas.filter(enCatalogo),
         contactos: contactosNuevos.filter(enCatalogo),
         campanas: campanasNuevas.filter(canalEnCatalogo),
         mensajes: adjuntarRespuestas(mensajesNuevos, respuestasNuevas),
@@ -5293,7 +5323,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
       ;[...misSlots].sort((a,b) => a.codigo.localeCompare(b.codigo)).forEach(s => colorDeSlot(s.codigo))
 
       comerciosDelAliado = canalesVisiblesPanel().map(c => {
-        const refs = misSlots.filter(s => s.canal_id === c.id && s.activo !== false)
+        const refs = misSlots.filter(s => s.canal_id === c.id && (esPasivo || s.activo !== false))
         const principal = refs.find(r => r.punto_tipo === 'principal') || refs[0]
         return {
           codigo:c.codigo,
@@ -5313,7 +5343,7 @@ import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
         propDataById[String(p.id).toLowerCase()] = p
       })
 
-      totalScans = visitas.filter(esEntrada).length
+      totalScans = visitas.filter(esInteraccionPanel).length
       vaciarObjeto(campanaActiva)
       vaciarObjeto(campanaDestino)
       campanasRows.forEach(row => {
