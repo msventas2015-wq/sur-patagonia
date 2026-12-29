@@ -986,8 +986,8 @@ const state = {
   dias:30, rangoManual:null, chart:null, loadVersion:0, exportData:null, cargando:false
 }
 
-function esActivo() {
-  return state.canal && (state.canal.tipo === 'inmobiliaria' || state.canal.tipo === 'particular')
+function esActivo(canal=state.canal) {
+  return canal && (canal.tipo === 'inmobiliaria' || canal.tipo === 'particular')
 }
 
 function mostrarFatal(titulo, mensaje) {
@@ -1205,7 +1205,7 @@ function consultaTabla(nombre, columnas, filtros) {
 
 async function cargarBase(canalId) {
   const [canalesResult,canalResult] = await Promise.all([
-    supabase.from('canales').select('id,nombre,codigo,tipo,activo,color_index').order('nombre',{ ascending:true }).limit(5000),
+    supabase.from('canales').select('id,nombre,codigo,tipo,activo,color_index,ciudad,provincia').order('nombre',{ ascending:true }).limit(5000),
     supabase.from('canales')
       .select('id,nombre,codigo,tipo,ciudad,provincia,email,activo,color_index,user_id,created_at,destino,mapa_base,latitud,longitud')
       .eq('id',canalId).maybeSingle()
@@ -1214,6 +1214,8 @@ async function cargarBase(canalId) {
   if (canalResult.error) throw new Error('Canal: ' + canalResult.error.message)
   if (!canalResult.data || !canalEnCatalogo(canalResult.data)) return false
   state.canal = canalResult.data
+  // El informe pasivo lee únicamente el historial de este canal, con paginación.
+  if (!esActivo()) return true
   state.pares = state.canales.filter(canal => canal.activo === true && canal.tipo === state.canal.tipo)
 
   const peerIds = state.pares.map(row => row.id)
@@ -2229,6 +2231,15 @@ async function iniciar() {
     const existe = await cargarBase(canalId)
     if (!existe) {
       mostrarFatal('Canal no encontrado','No existe un canal con ese identificador.')
+      return
+    }
+    if (!esActivo()) {
+      const { mostrarInformePasivo } = await import('../js/informe-canal-pasivo.mjs?v=20261229-ubicacion')
+      await mostrarInformePasivo({
+        supabase, canal:state.canal, consultaDigital, esPrincipal,
+        canales:state.canales.filter(c => c.activo === true && !esActivo(c)),
+        esc, estados:ESTADOS, zona:TZ_NEGOCIO, fechaHora, hayPlano:tieneMapa()
+      })
       return
     }
     renderHeader()
