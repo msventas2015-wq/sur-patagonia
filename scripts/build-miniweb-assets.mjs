@@ -5,9 +5,9 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
-  "admin/informe-canal.html": "d23fb7cfb62b1556f8a987746284b3668af5238d5b5f3932bf5a4630ccb0a36f",
-  "js/informe-canal-pasivo.mjs": "167d288b803df6e4cd8e7a9f9d5ca68d92fc28bb60e056f105367f3171c319a5",
-  "css/informe-canal-pasivo.css": "ce9d02aa759d80f78dd4c678b0a1e8ec7baab69c8c10f0baa952abdc6c2fd466",
+  "admin/informe-canal.html": "bc5088bda16967e8b5fb8d74d4d4cf63ed109fef5490a28abb43f04ecf2f0dbd",
+  "js/informe-canal-pasivo.mjs": "f8ebbfcdd99ff570c5b7bf4ba4b9603e1af3d71e6527a19dea2162b9f5e95264",
+  "css/informe-canal-pasivo.css": "878b978f73a35b974ed32c2d9089c2c905eb18434891a2e672a498bc29e58c9d",
   "colaboradores/propietario.html": "b085e9b3086edc1bc97f355ffb45b247b1795f89ece19df3320eefb81618d9b8",
   "colaboradores/desarrollador.html": "792980c0180d2883f209743fe14f934d3d36393cb12d727e6f4d3cf1b8a5d7c4",
   "colaboradores/login.html": "c9b0f2d80d157f56ff21bcac63fc1b42373c8370ddf893f1895688bd3bdfdeef",
