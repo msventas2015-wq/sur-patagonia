@@ -673,7 +673,8 @@ async function cargarUsuarios() {
   tbody.innerHTML = usuarios.map(u => {
     const rolActual  = u.rol || ''
     const esColab    = rolActual === 'colaborador'
-    const tipoAcceso = u.tipo_acceso || 'pasivo'
+    const tipoAcceso = u.tipo_acceso
+    const sinTipo = !['pasivo', 'activo', 'desarrollador', 'propietario'].includes(tipoAcceso)
     const canalesUsuario = canalesDeUser[u.id] || []
 
     const proyectoSlug = u.proyecto_slug || ''
@@ -684,6 +685,7 @@ async function cargarUsuarios() {
     const accesoHtml = esColab ? `
       <select class="admin-input sel-txt"
               onchange="cambiarTipoAcceso('${esc(u.id)}', this.value, this)">
+        ${sinTipo ? '<option value="" selected disabled>Sin configurar</option>' : ''}
         <option value="pasivo"       ${tipoAcceso === 'pasivo'       ? 'selected':''}>Pasivo</option>
         <option value="activo"       ${tipoAcceso === 'activo'       ? 'selected':''}>Activo</option>
         <option value="desarrollador"${tipoAcceso === 'desarrollador'? 'selected':''}>Desarrollador</option>

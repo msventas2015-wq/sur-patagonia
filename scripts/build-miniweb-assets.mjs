@@ -6,10 +6,11 @@ const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8")
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
   "js/panel-inmobiliaria-inicio.mjs": "7a3025b952f5b8bd77095a436741470521db82bc3fc5cfd51e6d39d04eb0f386",
+  "admin/usuarios.html": "2eb0bbfe2df58211ff413fcd740f93c664cf61180b76dc5627879b972911d5f9",
   "admin/crm.html": "e486b56b53cac89f8a3631cef7437a946b6ea213807254876b778673f54e21e6",
   "admin/nuevo-canal.html": "d97c561d350be6cbd2c30ae297b61e15d1a69f086b3c4cf47a8ecfb1664695bc",
   "admin/sw.js": "25b2976e5e23f774e122ee8680ec78c6f4aea44af9db0725ef57cb973a296e97",
-  "colaboradores/index.html": "acdbe2169c6254fd6b9d059436eea927bfc1ee6eab186457b872c368b6d76c20",
+  "colaboradores/index.html": "140f50da215335c3996030b76165582385b4bf148e32607ea00388f1f0e1233f",
   "colaboradores/sw.js": "968d07daf4e46d8b01069e52397eea1df4e49235ceae92132888ddab5a723ea4",
   "js/miniweb-selector.mjs": "1fe53d33b91c95194078c007f3ff68324ca5a08857c562b5ddf65776a1e1286c",
   "js/miniweb.mjs": "8e502ef55421e25bbc68f07dc8f1e9ac3237f5a82d29015ad9495f70a9ba642f",

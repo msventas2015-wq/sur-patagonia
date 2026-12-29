@@ -1339,7 +1339,17 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     try {
       const {data, error} = await supabase.auth.getSession()
       if (error) return 'sesion'
-      const meta = data?.session?.user?.app_metadata
+      const usuario = data?.session?.user
+      let meta = usuario?.app_metadata
+      // Una sesión previa a la asignación puede conservar el tipo vacío.
+      // Renovar una vez. Sólo la autoridad de la misma cuenta decide el acceso.
+      if (meta?.rol === 'colaborador' && !meta.tipo_acceso) {
+        const idAnterior = usuario.id
+        const renovada = await supabase.auth.refreshSession()
+        const actual = renovada.data?.session?.user
+        if (renovada.error || !idAnterior || actual?.id !== idAnterior) return 'sesion'
+        meta = actual.app_metadata
+      }
       if (meta?.rol !== 'colaborador' || meta?.tipo_acceso !== 'activo') return false
       const permiso = await supabase.rpc('rpc_panel_habilitado_v1')
       return !permiso.error && typeof permiso.data === 'boolean' ? permiso.data : null
