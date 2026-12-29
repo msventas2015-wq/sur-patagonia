@@ -21,6 +21,25 @@
    return rows
  }
 
+ // Solo páginas con una apertura comprobada. No reclasificar por fecha, nombre o proximidad.
+ async function leerOrigenes(db,visitas){
+   const ids=visitas.filter(v=>v.canal_via===null).map(v=>v.id)
+   const origenes=new Map()
+   for(let i=0;i<ids.length;i+=400){
+     const lote=ids.slice(i,i+400)
+     const {data,error}=await db.rpc('rpc_admin_navegacion_pasiva_v1',{p_visitas:lote})
+     if(error||!data||typeof data!=='object'||Array.isArray(data))
+       throw new Error('No se pudo verificar el origen de las visitas. Volvé a cargar el informe.')
+     const pedidos=new Set(lote)
+     for(const [id,via] of Object.entries(data)){
+       if(!pedidos.has(id)||(via!=='qr'&&via!=='link'))
+         throw new Error('No se pudo validar la actividad del canal.')
+       origenes.set(id,via)
+     }
+   }
+   return origenes
+ }
+
  // Día de calendario argentino representado como entero, independiente del dispositivo.
  function calendario(zona){
    const formato=new Intl.DateTimeFormat('en-CA',{
@@ -122,6 +141,7 @@
      leerHistorial(supabase,'visitas','id,canal_ref,canal_via,created_at','canal_ref',codigos),
      leerHistorial(supabase,'contactos','id,nombre,canal_ref,canal_via,origen,created_at,estado,propiedad_id','canal_ref',codigos)
    ])
+   const origenes=await leerOrigenes(supabase,visitas)
    const consultas=contactos.filter(consultaDigital)
    const ids=[...new Set(consultas.map(row=>row.propiedad_id).filter(Boolean))]
    const propiedades=await leerHistorial(supabase,'propiedades','id,titulo','id',ids)
@@ -221,22 +241,29 @@
      if(!fechasPorRegistro.has(row))fechasPorRegistro.set(row,local(row.created_at))
      return fechasPorRegistro.get(row)
    }
-   const activeDay=x=>x.l||x.qr.some(list=>list.length)
+   const activeDay=x=>x.porQR||x.porEnlace
    function agregar(row,esConsulta){
      const id=indices.get(row.canal_ref)
      if(id===undefined||!row.created_at)return
+     const via=row.canal_via===null?origenes.get(row.id):row.canal_via
+     if(!esConsulta&&via!=='qr'&&via!=='link')return
      const {date,hour}=momento(row)
      if(date>end)return
-     if(!byDate.has(date))byDate.set(date,{date,qr:slots.map(()=>[]),l:0,u:0,consultas:[],parts:new Map()})
+     if(!byDate.has(date))byDate.set(date,{date,qr:slots.map(()=>[]),l:0,porQR:0,porEnlace:0,consultas:[],parts:new Map()})
      const dia=byDate.get(date),shop=slots[id].c
-     if(!dia.parts.has(shop))dia.parts.set(shop,{q:0,l:0,c:0,cl:0})
+     if(!dia.parts.has(shop))dia.parts.set(shop,{q:0,l:0,porQR:0,porEnlace:0,c:0,cl:0})
      const part=dia.parts.get(shop)
      if(esConsulta){
        dia.consultas.push(row);part.c++
        if(row.canal_via==='link')part.cl++
-     }else if(row.canal_via==='qr'){dia.qr[id].push(hour);part.q++}
+       return
+     }
+     // La actividad lleva la fecha de la página y el origen de su ingreso.
+     // Los horarios, los escaneos y la conversión miden solo aperturas reales.
+     const origen=via==='qr'?'porQR':'porEnlace'
+     dia[origen]++;part[origen]++
+     if(row.canal_via==='qr'){dia.qr[id].push(hour);part.q++}
      else if(row.canal_via==='link'){dia.l++;part.l++}
-     else dia.u++
    }
    function setup(){
      subset=business.filter(c=>scope==='all'||scope===c.id)
@@ -272,10 +299,11 @@
     }
     const parts=subset.map(shop=>{
       const total=k=>sum(r,x=>x.parts.get(shop)?.[k]||0)
-      const q=total('q'),l=total('l')
-      return {shop,q,l,t:q+l,c:total('c'),cl:total('cl')}
+      const porQR=total('porQR'),porEnlace=total('porEnlace')
+      return {shop,q:total('q'),l:total('l'),porQR,porEnlace,t:porQR+porEnlace,c:total('c'),cl:total('cl')}
     })
-    return {a,b,r,p,q,l,t:q+l,u:sum(r,x=>x.u),casos,c:casos.length,cp,cl,parts}
+    const porQR=sum(r,x=>x.porQR),porEnlace=sum(r,x=>x.porEnlace)
+    return {a,b,r,p,q,l,ingresos:q+l,porQR,porEnlace,t:porQR+porEnlace,casos,c:casos.length,cp,cl,parts}
    }
    const modoInicial=(a,b)=>monthKey(b)-monthKey(a)>=2?30:b-a>=60?7:1
    let a=start,b=end,tab=0,point=-1,mode=modoInicial(a,b),chosen=null,visible=[true,true],s,series=[]
@@ -307,7 +335,7 @@
    const zero=(ico,title,desc,reset=true)=>`<div class="empty">${ic(ico)}<h2>${title}</h2><p>${desc}</p>${reset&&(a!==start||b!==end)?btn('range','Ver todo el historial','secondary',0):''}</div>`
    const last=i=>s.r.filter(r=>r.qr[i].length).at(-1)?.date
    const more=(title,inside)=>card(`<details><summary>${title}${ic('down')}</summary>${inside}</details>`,'expand')
-   const explanation=()=>more('Cómo se cuentan las interacciones',`<p class="explain">Cada escaneo físico y cada clic en un enlace cuentan como una interacción. Una persona puede entrar más de una vez. La conversión divide las consultas web por estas interacciones.</p>${note(`<b>${plural(s.u,'registro')} sin vía identificada</b> en el período. Se muestran aparte y quedan fuera del total y de los porcentajes.`)}`)
+   const explanation=()=>more('Cómo se cuentan las interacciones',"<p class=\"explain\">Cada ingreso y las páginas vistas a partir de él se suman al QR o al enlace de origen. La conversión se calcula sobre los ingresos.</p>")
    function build(){
     series=[]
     for(let i=a;i<=b;){
@@ -324,8 +352,8 @@
 
    function factBlock(){
     const line=(n,c,k)=>`<div class="via">${dot(c)}<span>${k}</span><b>${n}</b><small>${pct(n,s.t)}</small></div>`
-    return `<section class="fact"><h2>Interacciones</h2><div class="bignum">${s.t}</div><div class="mix" aria-hidden="true"><i style="width:${s.t?s.q*100/s.t:0}%"></i><i style="width:${s.t?s.l*100/s.t:0}%"></i></div>
-    ${line(s.q,'qr','Escaneos QR')}${line(s.l,'link',s.l===1?'Clic en enlace':'Clics en enlace')}
+    return `<section class="fact"><h2>Interacciones</h2><div class="bignum">${s.t}</div><div class="mix" aria-hidden="true"><i style="width:${s.t?s.porQR*100/s.t:0}%"></i><i style="width:${s.t?s.porEnlace*100/s.t:0}%"></i></div>
+    ${line(s.porQR,'qr','Por QR')}${line(s.porEnlace,'link','Por enlace')}
     <button class="outcome" data-action="tab" data-val="3">${ic('msg')}<span>Consultas web</span><b>${s.c}</b>${ic('next')}</button></section>`
    }
    function hoursFor(i){
@@ -339,8 +367,8 @@
    }
    function breakdown(){
     if(subset.length===1)return ''
-    return `<section class="breakdown"><div class="distrib"><h3>Por comercio</h3><span>${dot('qr')} Escaneos</span><span>${dot('link')} Clics</span><span>Interacciones</span><span>Consultas</span><span></span></div>`+
-    s.parts.map(({shop:c,q,l,t,c:count})=>`<button class="distrib" data-action="local" data-ref="${c.id}" aria-label="Ver solo ${c.name}, ${nice(t,'interacción','interacciones')} y ${nice(count,'consulta')}"><span>${mark(c)}${c.name}</span><span>${q}</span><span>${l}</span><strong>${t}</strong><span><span class="mobText">${nice(q,'escaneo')} · ${nice(l,'clic','clics')} · </span>${count}<span class="mobText"> ${count===1?'consulta':'consultas'}</span></span>${ic('next')}</button>`).join('')+'</section>'
+    return `<section class="breakdown"><div class="distrib"><h3>Por comercio</h3><span>${dot('qr')} QR</span><span>${dot('link')} Enlace</span><span>Interacciones</span><span>Consultas</span><span></span></div>`+
+    s.parts.map(({shop:c,porQR:q,porEnlace:l,t,c:count})=>`<button class="distrib" data-action="local" data-ref="${c.id}" aria-label="Ver solo ${c.name}, ${nice(t,'interacción','interacciones')} y ${nice(count,'consulta')}"><span>${mark(c)}${c.name}</span><span>${q}</span><span>${l}</span><strong>${t}</strong><span><span class="mobText">${q} por QR · ${l} por enlace · </span>${count}<span class="mobText"> ${count===1?'consulta':'consultas'}</span></span>${ic('next')}</button>`).join('')+'</section>'
    }
    function pointsOverview(){
     return card(`<div class="spread"><h2>Escaneos por punto QR</h2>${btn('tab',ic('arrow'),'roundlink',1,'aria-label="Comparar puntos QR"')}</div>`+
@@ -353,11 +381,11 @@
     const compareBtn=subset.length>1?btn('compare',ic('chart')+(compare?'Ver total':'Comparar comercios'),'compareBtn','','aria-pressed="'+compare+'"'):''
     const legend=compare?subset.map((c,i)=>`<span class="swatch pat${i%3}" style="--channel:${c.color}">${c.name}</span>`).join(''):['Interacciones','Consultas'].map((x,i)=>btn('series',dot(i?'gold':'blue')+x,'',i,`aria-pressed="${visible[i]}"`)).join('')
     const plot=s.t||s.c?`${head}<div class="plot" tabindex="0" role="group" aria-label="Evolución ${compare?'de interacciones por comercio':'del período'}. Usá las flechas para recorrer fechas. Enter abre un mes o semana."><svg class="graph" aria-hidden="true"></svg><i class="guide" hidden></i><div class="tip" aria-live="polite" hidden></div></div>
-    <div class="legend${compare?' comparing':''}">${legend}${compareBtn}${btn('table',ic('table')+'<span>Ver tabla</span>','data','','aria-label="Ver tabla de evolución"')}</div>`:zero('chart','Sin actividad en estas fechas',subset.every(c=>c.since!=null&&b<c.since)?'Este comercio todavía no estaba dado de alta.':ultimo?`El último ingreso identificado del historial fue el ${dayText(ultimo.date)}.`:'Probá con un período más amplio.')
+    <div class="legend${compare?' comparing':''}">${legend}${compareBtn}${btn('table',ic('table')+'<span>Ver tabla</span>','data','','aria-label="Ver tabla de evolución"')}</div>`:zero('chart','Sin actividad en estas fechas',subset.every(c=>c.since!=null&&b<c.since)?'Este comercio todavía no estaba dado de alta.':ultimo?`La última interacción del historial fue el ${dayText(ultimo.date)}.`:'Probá con un período más amplio.')
     const active=s.r.filter(x=>activeDay(x)||x.consultas.length).reverse()
     const base=card(`<div class="overview">${factBlock()}<section class="chartcard">${plot}</section></div>`+
-    (lastActive()?`<div class="plotfoot"><span>${ic('calendar')}Último ingreso <b>${dayText(lastActive().date)}</b></span>${mode!==1?`<small>${mode===30?'Tocá un mes':'Tocá una semana'} para ver los días.</small>`:''}</div>`:'')+breakdown(),'prime')
-    const recent=active.length?more('Actividad por fecha',`<div class="tablewrap"><table class="dateLog"><thead><tr><th>Fecha</th><th>QR</th><th>Enlaces</th><th>Total</th><th>Consultas</th></tr></thead><tbody>${active.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${x.qr.flat().length}</td><td>${x.l}</td><td><b>${x.qr.flat().length+x.l}</b></td><td>${x.consultas.length}</td></tr>`).join('')}</tbody></table></div>`):''
+    (lastActive()?`<div class="plotfoot"><span>${ic('calendar')}Última interacción <b>${dayText(lastActive().date)}</b></span>${mode!==1?`<small>${mode===30?'Tocá un mes':'Tocá una semana'} para ver los días.</small>`:''}</div>`:'')+breakdown(),'prime')
+    const recent=active.length?more('Actividad por fecha',`<div class="tablewrap"><table class="dateLog"><thead><tr><th>Fecha</th><th>QR</th><th>Enlace</th><th>Total</th><th>Consultas</th></tr></thead><tbody>${active.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${x.porQR}</td><td>${x.porEnlace}</td><td><b>${x.porQR+x.porEnlace}</b></td><td>${x.consultas.length}</td></tr>`).join('')}</tbody></table></div>`):''
     return base+(s.q?`<div class="equal">${pointsOverview()}${peakOverview()}</div>`:'')+recent+explanation()
    }
    function pointsPage(){
@@ -440,17 +468,17 @@
       const etapa=estados[row.estado]?.label||row.estado||'Sin etapa'
       return `<div class="line caso"><div><h3>${esc(row.nombre||'Sin nombre')}</h3><p>${esc(titulos.get(row.propiedad_id)||'Sin propiedad indicada')}</p><small>${dot(row.canal_via)} ${origen}</small></div><div><b>${esc(etapa)}</b><p>${esc(fechaHora(row.created_at))} · ${year(local(row.created_at).date)}</p></div></div>`
     }).join(''):`<p class="explain">Cuando hay consultas, Administración ve la fecha, el cliente, la propiedad, la vía de ingreso, el punto QR cuando corresponde y la etapa del CRM. El comercio ve estadísticas anónimas.</p>`
-    const explicacion=!s.t?'La conversión se calcula cuando hay ingresos por QR o enlace.':s.c?'Cada consulta web se atribuye al QR o enlace registrado al recibirla.':'No se registraron consultas web atribuidas al canal en este período.'
-    return card(`<h2>Consultas web</h2><div class="flow"><div><strong>${s.t}</strong> ${s.t===1?"Interacción":"Interacciones"}</div>${ic('arrow')}<div><strong style="color:var(--gold)">${s.c}</strong> ${s.c===1?"Consulta":"Consultas"}</div>${ic('arrow')}<div><strong>${displayPct(s.c,s.t)}</strong> Conversión</div></div>
+    const explicacion=!s.ingresos?'La conversión se calcula cuando hay ingresos por QR o enlace.':s.c?'Cada consulta web se atribuye al QR o enlace registrado al recibirla.':'No se registraron consultas web atribuidas al canal en este período.'
+    return card(`<h2>Consultas web</h2><div class="flow"><div><strong>${s.ingresos}</strong> ${s.ingresos===1?"Ingreso":"Ingresos"}</div>${ic('arrow')}<div><strong style="color:var(--gold)">${s.c}</strong> ${s.c===1?"Consulta":"Consultas"}</div>${ic('arrow')}<div><strong>${displayPct(s.c,s.ingresos)}</strong> Conversión</div></div>
     <p class="explain">${explicacion}</p>
     ${a!==start||b!==end?btn('range','Ver todo el historial','link',0):''}`,'querybox')+
-   card(`<h2>Origen de las consultas</h2><div class="tablewrap"><table><thead><tr><th>Origen</th><th>Ingresos</th><th>Consultas</th><th>Conversión</th></tr></thead><tbody>${per}</tbody><tfoot>${row('Total',s.t,s.c)}</tfoot></table></div>`)+
+   card(`<h2>Origen de las consultas</h2><div class="tablewrap"><table><thead><tr><th>Origen</th><th>Ingresos</th><th>Consultas</th><th>Conversión</th></tr></thead><tbody>${per}</tbody><tfoot>${row('Total',s.ingresos,s.c)}</tfoot></table></div>`)+
     more('Información de cada consulta',detalle)+explanation()
    }
 
    function activityTable(){
-    const report='<th>Escaneos</th><th>Clics</th>'
-    const cells=d=>`<td>${d.q}</td><td>${d.l}</td><td>${d.t}</td><td>${d.c}</td>`
+    const report='<th>QR</th><th>Enlace</th>'
+    const cells=d=>`<td>${d.porQR}</td><td>${d.porEnlace}</td><td>${d.t}</td><td>${d.c}</td>`
     if(compare){
       const group=(v,title)=>`<tbody><tr class="periodRow"><th scope="rowgroup" colspan="3">${title}</th></tr>`+v.parts.map(p=>`<tr><td>${mark(p.shop)}${p.shop.name}</td><td>${p.t}</td><td>${p.c}</td></tr>`).join('')+'</tbody>'
       const rows=group(s,'Período completo')+(series.length>1?series.map(v=>group(v,span(v.a,v.b))).join(''):'')
@@ -513,7 +541,7 @@
     const show=i=>{
       index=Math.max(0,Math.min(len-1,i))
       const v=series[index],px=x(index);guide.hidden=tip.hidden=false;guide.style.left=px+'px'
-   tip.innerHTML=`<b>${span(v.a,v.b)}</b>${sets.map(k=>`<div><span>${k.name}</span><strong>${k.key(v)}</strong></div>`).join('')}${!compare&&visible[0]?`<div>QR · ${v.q} &nbsp; Enlaces · ${v.l}</div>`:''}`
+   tip.innerHTML=`<b>${span(v.a,v.b)}</b>${sets.map(k=>`<div><span>${k.name}</span><strong>${k.key(v)}</strong></div>`).join('')}${!compare&&visible[0]?`<div>QR · ${v.porQR} &nbsp; Enlace · ${v.porEnlace}</div>`:''}`
       tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,px>w/2?px-tip.offsetWidth-9:px+9))+'px'
     }
     const hit=e=>show(Math.round((e.clientX-el.getBoundingClientRect().left-l)/step))
@@ -798,12 +826,12 @@
    function download(){
     const title=['actividad','puntos','horarios','consultas'][tab],begin=[[nombre,tabs[tab]],['Comercio',subset.length===1?titulo(subset[0]):'Todos'],['Desde',iso(a)],['Hasta',iso(b)],['Corte',iso(end)],[]]
     let rows
-    if(tab===0)rows=[['Desde','Hasta','Escaneos QR','Clics en enlace','Interacciones','Consultas','Sin vía (excluidos)'],...series.map(t=>[iso(t.a),iso(t.b),t.q,t.l,t.t,t.c,t.u])]
-    if(tab===0&&subset.length>1)rows.push([],['Comercio','Desde','Hasta','Escaneos QR','Clics en enlace','Interacciones','Consultas'],
-      ...series.flatMap(v=>v.parts.map(p=>[titulo(p.shop),iso(v.a),iso(v.b),p.q,p.l,p.t,p.c])))
+    if(tab===0)rows=[['Desde','Hasta','Por QR','Por enlace','Interacciones','Consultas'],...series.map(t=>[iso(t.a),iso(t.b),t.porQR,t.porEnlace,t.t,t.c])]
+    if(tab===0&&subset.length>1)rows.push([],['Comercio','Desde','Hasta','Por QR','Por enlace','Interacciones','Consultas'],
+      ...series.flatMap(v=>v.parts.map(p=>[titulo(p.shop),iso(v.a),iso(v.b),p.porQR,p.porEnlace,p.t,p.c])))
     if(tab===1)rows=[['Ubicación','Escaneos','Participación','Última lectura','Consultas'],...nombres.map((name,i)=>[name,s.p[i],displayPct(s.p[i],s.q),last(i)?iso(last(i)):'',s.cp[i]])]
     if(tab===2)rows=[['Punto','Hora de Argentina','Escaneos'],...clockData().hours.map((n,i)=>[nombres[point]||'Todos',hour(i),n])]
-    if(tab===3)rows=[['Origen','Ingresos','Consultas','Conversión'],...resultados().map(([n,x,y])=>[n,x,y,displayPct(y,x)]),['Total',s.t,s.c,displayPct(s.c,s.t)]]
+    if(tab===3)rows=[['Origen','Ingresos','Consultas','Conversión'],...resultados().map(([n,x,y])=>[n,x,y,displayPct(y,x)]),['Total',s.ingresos,s.c,displayPct(s.c,s.ingresos)]]
    function csv(value){
       const cell=String(value??'')
       const safe=/^\s*[=+@-]/.test(cell)?"'"+cell:cell
