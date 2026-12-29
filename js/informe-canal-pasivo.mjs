@@ -1,4 +1,4 @@
-// Administración · Informe de un canal pasivo. Lecturas limitadas a sus referencias.
+// Administración · Informe pasivo. El titular agrupa comercios y cada referencia pertenece a un comercio.
  async function leerHistorial(db,tabla,columnas,campo,valores) {
    const rows=[]
    for(let i=0;i<valores.length;i+=80){
@@ -34,12 +34,90 @@
  }
 
  export async function mostrarInformePasivo({supabase,canal,canales,consultaDigital,esPrincipal,esc,estados,zona,fechaHora,hayPlano}) {
-   const referencias=await leerHistorial(supabase,'referencias',
-     'id,canal_id,codigo,punto_tipo,punto_ubicacion,punto_orden,created_at,activo','canal_id',[canal.id])
-   const refs=referencias.slice().sort((x,y)=>Number(esPrincipal(x))-Number(esPrincipal(y)) ||
-     (x.punto_orden??Infinity)-(y.punto_orden??Infinity) || String(x.codigo).localeCompare(String(y.codigo),'es'))
-   const indices=new Map(refs.map((r,i)=>[r.codigo,i]).filter(([codigo])=>codigo))
-   const codigos=[...indices.keys()]
+   const clean=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
+   // En algunas fichas, ciudad contiene la dirección completa, incluida la provincia.
+   function direccion(c){
+     const lugar=String(c.ciudad||'').trim(), provincia=String(c.provincia||'').trim()
+     if(!provincia||clean(lugar.split(',').at(-1))===clean(provincia))return lugar
+     return [lugar,provincia].filter(Boolean).join(', ')
+   }
+   const nice=(n,w,p=w+'s')=>`${n} ${n===1?w:p}`
+   const mark=c=>`<i class="channelDot" aria-hidden="true" style="--channel:${c.color}"></i>`
+   const local=calendario(zona)
+   const alta=row=>row.created_at?local(row.created_at).date:null
+   const titulo=c=>c.rotulo||c.nombre||c.codigo||'Canal sin nombre'
+   // La paleta canónica ya la carga Administración antes de abrir el informe.
+   const paleta=window.SPCanalColors
+   function color(c){
+     const hex=paleta?.colorCanalDesdeIndex?.(c.color_index??-1)
+     return /^#[0-9a-f]{6}$/i.test(hex)?hex:'#8a8a82'
+   }
+   // Mantener el catálogo pasivo de Administración. Nunca asociar por correo, dirección o nombre.
+   const catalogo=new Map(canales.map(c=>[c.id,c]))
+   const vinculos=await leerHistorial(supabase,'canales','id,user_id','id',[...catalogo.keys()])
+   const porId=new Map(vinculos.map(row=>[row.id,row.user_id]))
+   const grupos=new Map()
+   for(const c of catalogo.values()){
+     const user=porId.get(c.id)
+     const key=user?'titular:'+user:'canal:'+c.id
+     if(!grupos.has(key))grupos.set(key,{user,list:[]})
+     grupos.get(key).list.push({...c,color:color(c),name:esc(titulo(c))})
+   }
+   const directorio=[...grupos.values()]
+   // El código distingue los homónimos incluso en los selectores nativos sin color.
+   const repeticiones=new Map()
+   for(const c of catalogo.values()){
+     const key=clean(titulo(c))
+     repeticiones.set(key,(repeticiones.get(key)||0)+1)
+   }
+   for(const {list} of directorio){
+     list.sort((a,b)=>titulo(a).localeCompare(titulo(b),'es')||String(a.codigo).localeCompare(String(b.codigo),'es'))
+     for(const c of list){
+       if(repeticiones.get(clean(titulo(c)))>1&&c.codigo){
+         c.rotulo=titulo(c)+' · '+c.codigo
+         c.name=esc(c.rotulo)
+       }
+     }
+   }
+   const actual=directorio.find(g=>g.list.some(c=>c.id===canal.id))
+   if(actual&&(actual.user||null)!==(canal.user_id||null))throw new Error('Cambió la titularidad. Volvé a abrir el informe.')
+   const business=actual?.list||[{...canal,color:color(canal),name:esc(titulo(canal))}]
+   const idsLocales=business.map(c=>c.id)
+   // La misma fuente de nombres que Administración → Canales, sólo para titulares agrupados.
+   const titulares=directorio.filter(g=>g.list.length>1).map(g=>g.user)
+   const rotulos=new Map()
+   for(let i=0;i<titulares.length;i+=80){
+     const {data,error}=await supabase.rpc('admin_listar_usuarios_2f').select('id,nombre_completo').in('id',titulares.slice(i,i+80))
+     if(!error)for(const u of data||[])if(u.nombre_completo?.trim())rotulos.set(u.id,u.nombre_completo.trim())
+   }
+   for(const g of directorio){
+     const titular=rotulos.get(g.user)
+     g.nombre=g.list.length===1?titulo(g.list[0]):!titular?'Comercios del titular':
+       /^comercios?\b/i.test(titular)?titular:'Comercios de '+titular
+   }
+   const nombre=actual?.nombre||titulo(canal)
+   const [detalles,referencias]=await Promise.all([
+     business.length>1?leerHistorial(supabase,'canales','id,user_id,activo,created_at,latitud,longitud','id',idsLocales):[canal],
+     leerHistorial(supabase,'referencias','id,canal_id,codigo,punto_tipo,punto_ubicacion,punto_orden,created_at,activo','canal_id',idsLocales)
+   ])
+   for(const c of business){
+     const d=detalles.find(row=>row.id===c.id)
+     if(!d||business.length>1&&(!d.activo||d.user_id!==canal.user_id))throw new Error('Cambió la lista de comercios. Volvé a abrir el informe.')
+     c.since=alta(d)
+     const pair=[d.latitud,d.longitud]
+     c.geo=pair.every((n,i)=>n!=null&&String(n).trim()!==''&&Math.abs(Number(n))<=(i?180:90))?pair.map(Number):null
+     c.addr=esc(direccion(c)||'Localidad sin informar')+(c.geo?'':' · Sin coordenadas registradas')
+     const propios=referencias.filter(r=>r.canal_id===c.id).sort((x,y)=>Number(esPrincipal(x))-Number(esPrincipal(y)) ||
+       (x.punto_orden??Infinity)-(y.punto_orden??Infinity)||String(x.codigo).localeCompare(String(y.codigo),'es'))
+     const labels=propios.map(r=>String(r.punto_ubicacion||(esPrincipal(r)?'Punto principal':r.codigo)||'Sin ubicación'))
+     c.slots=propios.map((ref,i)=>{
+       const label=labels[i]
+       const raw=labels.indexOf(label)===labels.lastIndexOf(label)?label:label+' · '+ref.codigo
+       return {c,ref,raw,name:esc(raw)}
+     })
+   }
+   const codigos=referencias.map(r=>r.codigo).filter(Boolean)
+   if(new Set(codigos).size!==codigos.length)throw new Error('No se puede atribuir una referencia a un único punto.')
    const [visitas,contactos]=await Promise.all([
      leerHistorial(supabase,'visitas','id,canal_ref,canal_via,created_at','canal_ref',codigos),
      leerHistorial(supabase,'contactos','id,nombre,canal_ref,canal_via,origen,created_at,estado,propiedad_id','canal_ref',codigos)
@@ -48,25 +126,12 @@
    const ids=[...new Set(consultas.map(row=>row.propiedad_id).filter(Boolean))]
    const propiedades=await leerHistorial(supabase,'propiedades','id,titulo','id',ids)
    const titulos=new Map(propiedades.map(row=>[row.id,row.titulo]))
-   const nombres=refs.map(r=>String(r.punto_ubicacion|| (esPrincipal(r)?'Punto principal':r.codigo) || 'Sin ubicación'))
-   const names=nombres.map((name,i)=>esc(nombres.indexOf(name)!==nombres.lastIndexOf(name)?`${name} · ${refs[i].codigo}`:name))
-   const clean=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
-   // En algunas fichas, ciudad contiene la dirección completa, incluida la provincia.
-   function direccion(c){
-     const lugar=String(c.ciudad||'').trim(), provincia=String(c.provincia||'').trim()
-     if(!provincia||clean(lugar.split(',').at(-1))===clean(provincia))return lugar
-     return [lugar,provincia].filter(Boolean).join(', ')
-   }
-   const ubicacion=esc(direccion(canal))
-   const coords=[canal.latitud,canal.longitud]
-   const coordenadas=coords.every((n,i)=>n!=null && String(n).trim()!=='' && Math.abs(Number(n))<=(i?180:90))
-     ? coords.map(Number) : null
-   const pieMapa=coordenadas?`<div class="mapStrip">
-     <a class="attr" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
-     <a class="geoLink" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=${coordenadas.join(',')}">Abrir en Google Maps
-     <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
-   </div>`:''
-   const nombre=canal.nombre||canal.codigo||'Canal sin nombre'
+   const filtros=new URLSearchParams(location.search)
+   const solicitado=filtros.get('comercio')
+   let scope=business.length>1&&idsLocales.includes(solicitado)?solicitado:'all'
+   let subset,slots,refs,indices,nombres,names,data,ultimo,compare=false
+   const mapsLink=c=>c.geo?`<a class="geoLink" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=${c.geo.join(',')}">Abrir en Google Maps ${ic('arrow')}</a>`:''
+   const atribucion='<a class="attr" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
    const host=document.createElement('div')
    host.id='informePasivo'
    host.hidden=true
@@ -74,7 +139,7 @@
    const $=q=>root.querySelector(q), $$=q=>Array.from(root.querySelectorAll(q))
    const css=document.createElement('link')
    css.rel='stylesheet'
-   css.href=new URL('../css/informe-canal-pasivo.css?v=20261229-ubicacion',import.meta.url).href
+   css.href=new URL('../css/informe-canal-pasivo.css?v=20261229-titular-3',import.meta.url).href
    const listo=new Promise((resolve,reject)=>{
      css.onload=resolve
      css.onerror=()=>reject(new Error('No se pudo abrir el diseño del informe. Volvé a cargar la página.'))
@@ -86,12 +151,12 @@
  <div class="pathTop"><a class="localBack" href="canales.html"><i data-ico="arrow" class="flip"></i>Canales</a><span class="sep"></span><span>Informe de canal</span></div>
  <div class="actions"><button class="primary" data-action="export" title="Descargar CSV de esta sección"><i data-ico="download"></i>Exportar</button></div>
 </div>
-<header class="profile${coordenadas?'':' sinMapa'}">
+<header class="profile">
  <div class="identity">
-  <div class="who"><h1>${esc(nombre)}</h1><span class="tag">Canal pasivo${canal.activo?'':' · Inactivo'}</span></div>
-  <p class="where"><i data-ico="pin"></i><span>${ubicacion||'Localidad sin informar'}${coordenadas?'':' · Sin coordenadas registradas'}</span></p>
+  <div class="who"><h1 id="company" tabindex="-1">${esc(nombre)}</h1><span class="tag">${business.length>1?'Canales pasivos':'Canal pasivo'}${canal.activo?'':' · Inactivo'}</span></div>
+  <p id="ownerFacts"></p><ul id="businessNames" aria-label="Canales del titular"></ul>
  </div>
- ${coordenadas?`<div class="locator">
+ <div class="locator" hidden>
   <div class="mapSurface">
    <div id="miniMapa" class="mapCanvas" aria-hidden="true"></div>
    <button id="plan" aria-label="Ampliar el mapa de ${esc(nombre)}" aria-haspopup="dialog">
@@ -99,13 +164,13 @@
    </button>
    <span class="mapError" hidden>Mapa no disponible</span>
   </div>
-  ${pieMapa}
- </div>`:''}
+  <div class="mapStrip"></div>
+ </div>
  <div id="chooser">
   <label for="findChannel">Cambiar de canal</label>
   <div class="chooserInput">
    <svg class="look" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
-   <input id="findChannel" type="text" role="combobox" aria-controls="channelList" aria-expanded="false" aria-haspopup="listbox" aria-autocomplete="list" placeholder="Buscar por nombre o ubicación" autocomplete="off" spellcheck="false">
+   <input id="findChannel" type="text" role="combobox" aria-controls="channelList" aria-expanded="false" aria-haspopup="listbox" aria-autocomplete="list" placeholder="Titular, local o dirección" autocomplete="off" spellcheck="false">
    <button id="clear" type="button" hidden aria-label="Limpiar búsqueda"><i data-ico="close"></i></button>
    <button id="toggle" aria-label="Mostrar canales" type="button" aria-controls="channelList" aria-expanded="false" tabindex="-1"><i data-ico="down"></i></button>
   </div>
@@ -117,10 +182,10 @@
  </div>
 </header>
 <div class="tabs" role="tablist" aria-label="Secciones del informe"></div>
-<div class="period"><div id="quick" class="group" role="group" aria-label="Período del informe"></div><button id="dates" class="outlined" data-action="dates" aria-haspopup="dialog"><i data-ico="calendar"></i><span></span><i data-ico="down" class="chev"></i></button></div>
-<div class="sro" role="status" id="status"></div>
+<div class="period"><div id="quick" class="group" role="group" aria-label="Período del informe"></div><label class="picker" id="scopeBox" hidden><select id="scope" aria-label="Comercio del informe"></select><i data-ico="down"></i></label><button id="dates" class="outlined" data-action="dates" aria-haspopup="dialog"><i data-ico="calendar"></i><span></span><i data-ico="down" class="chev"></i></button></div>
+<div id="contextLine" hidden></div><div class="sro" role="status" id="status"></div>
 <section id="view" role="tabpanel" tabindex="0"></section>
-<footer class="foot"><span>${esc(canal.codigo)}</span><span>Horarios de Argentina · UTC−3</span></footer>
+<footer class="foot"><span id="codigo"></span><span>Horarios de Argentina · UTC−3</span></footer>
 </div>
 <dialog id="dialog" aria-labelledby="dialogName"><div class="spread"><h2 id="dialogName"></h2><button class="close" data-action="close" aria-label="Cerrar"><i data-ico="close"></i></button></div><div id="content"></div></dialog>
 </div>`
@@ -149,26 +214,50 @@
     return `${month(a)===month(b)?day(a):label(a)} – ${dayText(b)}`
    }
    const tabs=['Resumen','Puntos QR','Horarios','Consultas'],icons=['grid','qr','clock','msg']
-   const local=calendario(zona)
    const end=local(Date.now()).date
-   const alta=row=>row.created_at?local(row.created_at).date:null
    const byDate=new Map()
-   function agregar(row,esConsulta){
-    const id=indices.get(row.canal_ref)
-    if(id===undefined||!row.created_at)return
-    const {date,hour}=local(row.created_at)
-    if(date>end)return
-    if(!byDate.has(date))byDate.set(date,{date,qr:names.map(()=>[]),l:0,u:0,consultas:[]})
-    const dia=byDate.get(date)
-    if(esConsulta)dia.consultas.push(row)
-    else if(row.canal_via==='qr')dia.qr[id].push(hour)
-    else if(row.canal_via==='link')dia.l++
-    else dia.u++
+   const fechasPorRegistro=new WeakMap()
+   function momento(row){
+     if(!fechasPorRegistro.has(row))fechasPorRegistro.set(row,local(row.created_at))
+     return fechasPorRegistro.get(row)
    }
-   visitas.forEach(row=>agregar(row,false))
-   consultas.forEach(row=>agregar(row,true))
-   const data=[...byDate.values()].sort((x,y)=>x.date-y.date)
-   const start=Math.min(end,alta(canal)??end,data[0]?.date??end,...refs.map(r=>alta(r)??end))
+   const activeDay=x=>x.l||x.qr.some(list=>list.length)
+   function agregar(row,esConsulta){
+     const id=indices.get(row.canal_ref)
+     if(id===undefined||!row.created_at)return
+     const {date,hour}=momento(row)
+     if(date>end)return
+     if(!byDate.has(date))byDate.set(date,{date,qr:slots.map(()=>[]),l:0,u:0,consultas:[],parts:new Map()})
+     const dia=byDate.get(date),shop=slots[id].c
+     if(!dia.parts.has(shop))dia.parts.set(shop,{q:0,l:0,c:0,cl:0})
+     const part=dia.parts.get(shop)
+     if(esConsulta){
+       dia.consultas.push(row);part.c++
+       if(row.canal_via==='link')part.cl++
+     }else if(row.canal_via==='qr'){dia.qr[id].push(hour);part.q++}
+     else if(row.canal_via==='link'){dia.l++;part.l++}
+     else dia.u++
+   }
+   function setup(){
+     subset=business.filter(c=>scope==='all'||scope===c.id)
+     slots=subset.flatMap(c=>c.slots)
+     refs=slots.map(p=>p.ref)
+     indices=new Map(refs.map((r,i)=>[r.codigo,i]).filter(([codigo])=>codigo))
+     nombres=slots.map(p=>subset.length>1?titulo(p.c)+' · '+p.raw:p.raw)
+     names=nombres.map(n=>esc(n))
+     byDate.clear()
+     visitas.forEach(row=>agregar(row,false))
+     consultas.forEach(row=>agregar(row,true))
+     data=[...byDate.values()].sort((x,y)=>x.date-y.date)
+     ultimo=data.filter(activeDay).at(-1)
+   }
+   // Compartir el período del titular aun al elegir un local que abrió más tarde.
+   let start=end
+   for(const c of business)start=Math.min(start,c.since??end)
+   for(const list of [referencias,visitas,consultas]){
+     for(const row of list)if(row.created_at)start=Math.min(start,momento(row).date)
+   }
+   setup()
    const sum=(list,f)=>list.reduce((s,x)=>s+f(x),0)
    function stats(a,b){
     const r=[]
@@ -181,12 +270,16 @@
       if(row.canal_via==='qr')cp[indices.get(row.canal_ref)]++
       else cl++
     }
-    return {a,b,r,p,q,l,t:q+l,u:sum(r,x=>x.u),casos,c:casos.length,cp,cl}
+    const parts=subset.map(shop=>{
+      const total=k=>sum(r,x=>x.parts.get(shop)?.[k]||0)
+      const q=total('q'),l=total('l')
+      return {shop,q,l,t:q+l,c:total('c'),cl:total('cl')}
+    })
+    return {a,b,r,p,q,l,t:q+l,u:sum(r,x=>x.u),casos,c:casos.length,cp,cl,parts}
    }
    const modoInicial=(a,b)=>monthKey(b)-monthKey(a)>=2?30:b-a>=60?7:1
    let a=start,b=end,tab=0,point=-1,mode=modoInicial(a,b),chosen=null,visible=[true,true],s,series=[]
    // Al cambiar de canal, «Todo» pasa a cubrir el historial propio del nuevo canal.
-   const filtros=new URLSearchParams(location.search)
    tab=Math.max(0,tabs.indexOf(filtros.get('seccion')))
    const desde=num(filtros.get('desde')), hasta=num(filtros.get('hasta'))
    if(Number.isInteger(desde)&&Number.isInteger(hasta)&&desde<=hasta&&hasta<=end){
@@ -204,8 +297,6 @@
      }
    }
    const dayLabel=n=>year(start)===year(end)?label(n):dayText(n)
-   const activeDay=x=>x.l||x.qr.some(list=>list.length)
-   const ultimo=data.filter(activeDay).at(-1)
    const groups=[[0,'Todo'],[90,'90 días'],[30,'30 días'],[7,'7 días'],[1,'Hoy']]
    const btn=(act,title,cl='',val='',attrs='')=>`<button class="${cl}" data-action="${act}" data-val="${val}" ${attrs}>${title}</button>`
    $('.tabs').innerHTML=tabs.map((t,i)=>btn('tab',ic(icons[i])+t,'',i,`role="tab" aria-controls="view" id="tab${i}"`)).join('')
@@ -237,55 +328,63 @@
     ${line(s.q,'qr','Escaneos QR')}${line(s.l,'link',s.l===1?'Clic en enlace':'Clics en enlace')}
     <button class="outcome" data-action="tab" data-val="3">${ic('msg')}<span>Consultas web</span><b>${s.c}</b>${ic('next')}</button></section>`
    }
-   function pointsOverview(){
-    const sequence=names.map((_,i)=>i).sort((i,j)=>s.p[j]-s.p[i])
-    return card(`<div class="spread"><h2>Escaneos por ubicación</h2>${btn('tab',ic('arrow'),'roundlink',1,'aria-label="Comparar puntos QR"')}</div>`+
-      sequence.map(i=>`<button class="place" data-action="hours" data-val="${i}" aria-label="Ver horarios de ${names[i]}, ${plural(s.p[i],'escaneo')}"><span>${names[i]}</span><span class="track" aria-hidden="true"><i style="width:${s.q?100*s.p[i]/s.q:0}%"></i></span><b>${s.p[i]}</b><small>${pct(s.p[i],s.q)}</small></button>`).join(''),'atglance')
-   }
-   function peakOverview(){
-    const h=hoursFor(-1),max=Math.max(...h),hi=h.map((n,i)=>n===max?i:-1).filter(i=>i>=0)
-    return card(`<div class="spread"><h2>${hi.length===1?'Hora con más escaneos':'Horas con más escaneos'}</h2>${btn('hours',ic('arrow'),'roundlink',-1,'aria-label="Ver horarios de todos los puntos"')}</div>${s.q?`<div class="spread peakhigh"><div><div class="peakname">${hi.length===1?hoursText(hi[0]):hi.map(v=>v+' h').join(' · ')}</div><small>${max} de ${plural(s.q,'escaneo')}${hi.length>1?' por hora pico':''}</small></div><div class="minigraph" aria-hidden="true">${h.map((v,i)=>`<i style="height:${Math.max(3,v/max*100)}%;background:${v===max?'#82e5a6':v?'#52be7d9e':'#ffffff33'}"></i>`).join('')}</div></div>`:'<p class="explain">Sin lecturas físicas en este período.</p>'}`,'atglance')
-   }
-   function summaryPage(){
-    build()
-    const periodOpts=[[1,'Diaria'],[7,'Semanal'],[30,'Mensual']].filter(([i])=>i===1||i===7&&b-a>=7||i===30&&monthKey(a)!==monthKey(b))
-    const plot=s.t||s.c?`<div class="title"><h2>Evolución</h2>${periodOpts.length>1?`<label class="picker"><select id="interval" aria-label="Agrupar actividad">${periodOpts.map(([i,t])=>`<option value="${i}" ${mode===i?'selected':''}>${t}</option>`).join('')}</select>${ic('down')}</label>`:''}</div>
-    <div class="plot" tabindex="0" role="group" aria-label="Evolución. Usá las flechas para recorrer fechas. Enter abre un mes o semana."><svg class="graph" aria-hidden="true"></svg><i class="guide" hidden></i><div class="tip" aria-live="polite" hidden></div></div>
-    <div class="legend">${['Interacciones','Consultas'].map((x,i)=>btn('series',dot(i?'gold':'blue')+x,'',i,`aria-pressed="${visible[i]}"`)).join('')}${btn('table',ic('table')+'<span>Ver tabla</span>','data','','aria-label="Ver tabla de evolución"')}</div>`:zero('chart','Sin interacciones en estas fechas',ultimo?`El último ingreso identificado del historial fue el ${dayText(ultimo.date)}.`:'Todavía no hay ingresos por QR o enlace.')
-    const active=s.r.filter(activeDay).reverse()
-    const base=card(`<div class="overview">${factBlock()}<section class="chartcard">${plot}</section></div>`+
-    (s.t?`<div class="plotfoot"><span>${ic('calendar')}Último ingreso <b>${dayText(lastActive().date)}</b></span>${mode!==1?`<small>${mode===30?'Tocá un mes':'De lunes a domingo · Tocá una semana'} para ver los días.</small>`:''}</div>`:''),'prime')
-    const recent=active.length?more('Actividad por fecha',`<div class="tablewrap"><table class="dateLog"><thead><tr><th>Fecha</th>${names.map(n=>`<th>${n}</th>`).join('')}<th>Enlaces</th><th>Total</th></tr></thead><tbody>${active.map(x=>`<tr><td>${dayLabel(x.date)}</td>${x.qr.map(lista=>`<td>${lista.length}</td>`).join('')}<td>${x.l}</td><td><b>${x.qr.flat().length+x.l}</b></td></tr>`).join('')}</tbody></table></div>`):''
-    return base+(s.q?`<div class="equal">${pointsOverview()}${peakOverview()}</div>`:'')+recent+explanation()
-   }
    function hoursFor(i){
     const h=Array(24).fill(0)
     s.r.forEach(v=>(i===-1?v.qr.flat():v.qr[i]).forEach(t=>h[t]++))
     return h
    }
+   function peakOverview(){
+    const h=hoursFor(-1),max=Math.max(...h),hi=h.map((n,i)=>n===max?i:-1).filter(i=>i>=0)
+    return card(`<div class="spread"><h2>${hi.length===1?'Hora con más escaneos':'Horas con más escaneos'}</h2>${btn('hours',ic('arrow'),'roundlink',-1,'aria-label="Ver horarios de todos los puntos"')}</div>${s.q?`<div class="spread peakhigh"><div><div class="peakname">${hi.length===1?hoursText(hi[0]):hi.map(v=>v+' h').join(' · ')}</div><small>${max} de ${plural(s.q,'escaneo')}${hi.length>1?' por hora pico':''}</small></div><div class="minigraph" aria-hidden="true">${h.map((v,i)=>`<i style="height:${Math.max(3,v/max*100)}%;background:${v===max?'#82e5a6':v?'#52be7d9e':'#ffffff33'}"></i>`).join('')}</div></div>`:'<p class="explain">Sin lecturas físicas en este período.</p>'}`,'atglance')
+   }
+   function breakdown(){
+    if(subset.length===1)return ''
+    return `<section class="breakdown"><div class="distrib"><h3>Por comercio</h3><span>${dot('qr')} Escaneos</span><span>${dot('link')} Clics</span><span>Interacciones</span><span>Consultas</span><span></span></div>`+
+    s.parts.map(({shop:c,q,l,t,c:count})=>`<button class="distrib" data-action="local" data-ref="${c.id}" aria-label="Ver solo ${c.name}, ${nice(t,'interacción','interacciones')} y ${nice(count,'consulta')}"><span>${mark(c)}${c.name}</span><span>${q}</span><span>${l}</span><strong>${t}</strong><span><span class="mobText">${nice(q,'escaneo')} · ${nice(l,'clic','clics')} · </span>${count}<span class="mobText"> ${count===1?'consulta':'consultas'}</span></span>${ic('next')}</button>`).join('')+'</section>'
+   }
+   function pointsOverview(){
+    return card(`<div class="spread"><h2>Escaneos por punto QR</h2>${btn('tab',ic('arrow'),'roundlink',1,'aria-label="Comparar puntos QR"')}</div>`+
+      slots.map(({c,name},i)=>`<button class="place" data-action="hours" data-val="${i}" aria-label="Ver horarios de ${names[i]}, ${nice(s.p[i],'escaneo')}"><span>${name}${subset.length>1?`<small>${mark(c)}${c.name}</small>`:''}</span><span class="track" aria-hidden="true"><i style="width:${s.q?100*s.p[i]/s.q:0}%"></i></span><b>${s.p[i]}</b><small>${pct(s.p[i],s.q)}</small></button>`).join(''),'atglance')
+   }
+   function summaryPage(){
+    build()
+    const periodOpts=[[1,'Diaria'],[7,'Semanal'],[30,'Mensual']].filter(([i])=>i===1||i===7&&b-a>=7||i===30&&monthKey(a)!==monthKey(b))
+    const head=`<div class="title"><h2>Evolución</h2>${periodOpts.length>1?`<label class="picker"><select id="interval" aria-label="Agrupar actividad">${periodOpts.map(([i,t])=>`<option value="${i}" ${mode===i?'selected':''}>${t}</option>`).join('')}</select>${ic('down')}</label>`:''}</div>`
+    const compareBtn=subset.length>1?btn('compare',ic('chart')+(compare?'Ver total':'Comparar comercios'),'compareBtn','','aria-pressed="'+compare+'"'):''
+    const legend=compare?subset.map((c,i)=>`<span class="swatch pat${i%3}" style="--channel:${c.color}">${c.name}</span>`).join(''):['Interacciones','Consultas'].map((x,i)=>btn('series',dot(i?'gold':'blue')+x,'',i,`aria-pressed="${visible[i]}"`)).join('')
+    const plot=s.t||s.c?`${head}<div class="plot" tabindex="0" role="group" aria-label="Evolución ${compare?'de interacciones por comercio':'del período'}. Usá las flechas para recorrer fechas. Enter abre un mes o semana."><svg class="graph" aria-hidden="true"></svg><i class="guide" hidden></i><div class="tip" aria-live="polite" hidden></div></div>
+    <div class="legend${compare?' comparing':''}">${legend}${compareBtn}${btn('table',ic('table')+'<span>Ver tabla</span>','data','','aria-label="Ver tabla de evolución"')}</div>`:zero('chart','Sin actividad en estas fechas',subset.every(c=>c.since!=null&&b<c.since)?'Este comercio todavía no estaba dado de alta.':ultimo?`El último ingreso identificado del historial fue el ${dayText(ultimo.date)}.`:'Probá con un período más amplio.')
+    const active=s.r.filter(x=>activeDay(x)||x.consultas.length).reverse()
+    const base=card(`<div class="overview">${factBlock()}<section class="chartcard">${plot}</section></div>`+
+    (lastActive()?`<div class="plotfoot"><span>${ic('calendar')}Último ingreso <b>${dayText(lastActive().date)}</b></span>${mode!==1?`<small>${mode===30?'Tocá un mes':'Tocá una semana'} para ver los días.</small>`:''}</div>`:'')+breakdown(),'prime')
+    const recent=active.length?more('Actividad por fecha',`<div class="tablewrap"><table class="dateLog"><thead><tr><th>Fecha</th><th>QR</th><th>Enlaces</th><th>Total</th><th>Consultas</th></tr></thead><tbody>${active.map(x=>`<tr><td>${dayLabel(x.date)}</td><td>${x.qr.flat().length}</td><td>${x.l}</td><td><b>${x.qr.flat().length+x.l}</b></td><td>${x.consultas.length}</td></tr>`).join('')}</tbody></table></div>`):''
+    return base+(s.q?`<div class="equal">${pointsOverview()}${peakOverview()}</div>`:'')+recent+explanation()
+   }
    function pointsPage(){
-    if(!refs.length)return card(zero("qr","Sin puntos QR","Este canal todavía no tiene puntos registrados.",false))
-    const row=(t,fn,cls='')=>`<tr class="${cls}"><th scope="row">${t}</th>${names.map((_,i)=>`<td>${fn(i)}</td>`).join('')}</tr>`
     const topTime=i=>{
-       const h=hoursFor(i),max=Math.max(...h)
-       return max?h.map((n,t)=>n===max?t+' h':'').filter(Boolean).join(' · '):'—'
+      const h=hoursFor(i),max=Math.max(...h)
+      return max?h.map((n,t)=>n===max?t+' h':'').filter(Boolean).join(' · '):'—'
     }
-    return card(`<h2>Comparación de puntos QR</h2><p class="caption">Solo lecturas físicas · ${plural(s.q,'escaneo')} en el período</p>
-    <div class="tablewrap"><table class="compare" ${names.length>2?`style="min-width:${150+names.length*144}px"`:""}><thead><tr><th scope="col">Ubicación</th>${names.map(n=>`<th scope="col">${n}</th>`).join('')}</tr></thead>
-    <tbody>${row('Escaneos',i=>`<strong>${s.p[i]}</strong>${track(s.p[i],s.q)}`,'major')}${row('Del total de QR',i=>displayPct(s.p[i],s.q))}
-    ${row('Última lectura',i=>last(i)?dayLabel(last(i)):'—')}${row('Días con lecturas',i=>totalCount(i))}
-    ${row('Hora pico',topTime)}${row('Consultas web',i=>s.cp[i])}${row('Conversión',i=>displayPct(s.cp[i],s.p[i]))}</tbody>
-    <tfoot><tr><th></th>${names.map((name,i)=>`<td>${btn('hours','Horarios'+ic('next'),'link',i,`aria-label="Ver horarios de ${name}"`)}</td>`).join('')}</tr></tfoot></table></div>
-    ${s.q||a===start&&b===end?'':btn('range','Ver todo el historial','secondary',0)}`,'pointsGrid')+
-
-   more('Ubicaciones y alta de los puntos',`<p class="explain">${[ubicacion,hayPlano?'Plano del local cargado':'Sin plano del local',coordenadas?btn('mapa','Ver ubicación','link','','aria-haspopup="dialog"'):''].filter(Boolean).join(' · ')}</p>`+
-    names.map((name,i)=>{
-       const ref=refs[i],inicio=alta(ref)
-       const altaPunto=inicio==null?'Alta sin fecha':`Alta el ${dayText(inicio)}`
-       const info=[esPrincipal(ref)?'Principal':ref.punto_tipo,ref.codigo,ref.activo===false?'Inactivo':''].filter(Boolean).map(esc).join(' · ')
-       const periodo=inicio!=null&&inicio<=end-29?`${plural(stats(inicio,inicio+29).p[i],'escaneo')} en sus primeros 30 días`:''
-       return `<div class="line"><div><h3>${name}</h3><p class="pointcode">${info}</p><p class="pointcode">${altaPunto}</p></div><p>${periodo}</p></div>`
-    }).join('')+`<p class="explain">Titular · ${canal.user_id&&canal.email?esc(canal.email):'Sin titular'}</p>`)
+    const perShop=s.parts.map(({shop:c,q})=>{
+      const own=slots.map((p,i)=>({...p,slot:i})).filter(p=>p.c===c)
+      return `<section class="storeGroup"><div class="storeHead">${mark(c)}<div><h3>${c.name}</h3><small>${c.addr}${c.since==null?'':' · Alta '+dayText(c.since)}</small></div><b>${b<c.since?'Sin alta en el período':nice(q,'escaneo')}</b></div>
+      ${own.length?'':'<p class="explain">Sin puntos QR registrados.</p>'}${own.map(({name,slot:i})=>`<div class="ptrow"><div class="ptTitle"><b>${name}</b><span>${q?displayPct(s.p[i],q)+' del local':'Sin lecturas'}</span>${track(s.p[i],q)}</div>
+      ${[['Escaneos',b<c.since?'—':s.p[i]],['Última lectura',last(i)?dayLabel(last(i)):'—'],['Días con lecturas',b<c.since?'—':totalCount(i)],['Hora pico',topTime(i)],['Consultas',b<c.since?'—':s.cp[i]],['Conversión',displayPct(s.cp[i],s.p[i])]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}
+      ${btn('hours','Horarios'+ic('next'),'link',i,`aria-label="Ver horarios de ${names[i]}"`)}</div>`).join('')}</section>`
+    }).join('')
+    return card(`<div class="spread"><h2>Puntos QR</h2><span class="muted">${nice(s.q,'escaneo')} · ${nice(slots.length,'punto')}</span></div>${perShop}`,'pointsGrid')+
+    more('Ubicaciones y alta de los puntos',subset.map(c=>{
+      const plano=c.id===canal.id&&hayPlano?' · Plano del local cargado':''
+      const puntos=slots.map((p,i)=>{
+        if(p.c!==c)return ''
+        const ref=p.ref,inicio=alta(ref)
+        const altaPunto=inicio==null?'Alta sin fecha':'Alta el '+dayText(inicio)
+        const info=[esPrincipal(ref)?'Principal':ref.punto_tipo,ref.codigo,ref.activo===false?'Inactivo':''].filter(Boolean).map(esc).join(' · ')
+        const periodo=inicio!=null&&inicio<=end-29?nice(stats(inicio,inicio+29).p[i],'escaneo')+' en sus primeros 30 días':''
+        return `<div class="line"><div><h3>${p.name}</h3><p class="pointcode">${info}</p><p class="pointcode">${altaPunto}</p></div><p>${periodo}</p></div>`
+      }).join('')
+      return `<div class="placeAddress">${mark(c)}<div><b>${c.name}</b><small>${c.addr}${plano}</small></div>${mapsLink(c)}</div>${puntos}`
+    }).join('')+`<p class="explain">Titular · ${esc(rotulos.get(canal.user_id)||(canal.user_id?canal.email||'Sin nombre registrado':'Sin titular'))}</p>`)
    }
 
    const bands=[['Madrugada',0,6],['Mañana',6,12],['Tarde',12,19],['Noche',19,24]],week=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']
@@ -305,7 +404,8 @@
    function hoursPage(){
     const {hours,days,max,total,peak}=clockData()
     if(!names.length)return card(zero('clock','Sin puntos QR','Este canal todavía no tiene puntos registrados.',false))
-    const filter=`<div class="selbox"><div><h2>Horarios de escaneo</h2><p class="caption">Hora de Argentina · ${plural(total,'lectura')} en el período</p></div><div class="group" role="group" aria-label="Ubicación del QR">${[names.length===2?'Ambos':'Todos',...names].map((x,i)=>btn('point',x,'',i-1,`aria-pressed="${i-1===point}"`)).join('')}</div></div>`
+   const filter=`<div class="selbox"><div><h2>Horarios de escaneo</h2><p class="caption">Hora de Argentina · ${nice(total,'lectura')} en el período</p>${point>=0&&subset.length>1?`<p class="activePlace">${mark(slots[point].c)}${slots[point].c.name}</p>`:''}</div>
+    <label id="selectPoint" class="picker ${point>=0?'active':''}"><select aria-label="Punto QR para los horarios" id="pointSelect"><option value="-1">Todos los puntos QR</option>${names.map((n,i)=>`<option value="${i}" ${point===i?'selected':''}>${n}</option>`).join('')}</select>${ic('down')}</label></div>`
     if(!total)return filter+card(zero('clock','Sin escaneos en estas fechas',`${point===-1?'El canal':names[point]} no registró lecturas en el período.`)+(s.q?btn('point','Mostrar todos los puntos','secondary',-1):''))
     if(chosen===null)chosen=peak[0]
     const parts=bands.map(([name,x,y],i)=>{
@@ -325,12 +425,18 @@
     $('#selectedhour').innerHTML=`<b>${plural(hours[chosen],'escaneo')}</b><span>${byDay.join(' · ')}</span>`
     $$('[data-action=hour]').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.val===chosen))
    }
-   function resultados(puntos){
-    return [...puntos.map((n,i)=>[n,s.p[i],s.cp[i],'qr']),['Enlace',s.l,s.cl,'link']]
+   function resultados(){
+     return s.parts.flatMap(({shop:c,l,cl})=>[
+       ...slots.flatMap((p,i)=>p.c===c?[[nombres[i],s.p[i],s.cp[i]]]:[]),
+       [subset.length>1?titulo(c)+' · Enlace':'Enlace',l,cl]
+     ])
    }
    function consultPage(){
+    const row=(nm,t,n)=>`<tr><td>${nm}</td><td>${t}</td><td>${n}</td><td>${displayPct(n,t)}</td></tr>`
+    const per=s.parts.map(({shop:c,l,cl})=>`<tr class="merchant"><th colspan="4">${mark(c)}${c.name}</th></tr>`+slots.map((p,i)=>p.c===c?row(dot('qr')+' '+p.name,s.p[i],s.cp[i]):'').join('')+row(dot('link')+' Enlace',l,cl)).join('')
     const detalle=s.c?s.casos.slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).map(row=>{
-      const origen=row.canal_via==='qr'?`QR · ${names[indices.get(row.canal_ref)]}`:'Enlace'
+      const p=slots[indices.get(row.canal_ref)]
+      const origen=mark(p.c)+p.c.name+' · '+(row.canal_via==='qr'?'QR · '+p.name:'Enlace')
       const etapa=estados[row.estado]?.label||row.estado||'Sin etapa'
       return `<div class="line caso"><div><h3>${esc(row.nombre||'Sin nombre')}</h3><p>${esc(titulos.get(row.propiedad_id)||'Sin propiedad indicada')}</p><small>${dot(row.canal_via)} ${origen}</small></div><div><b>${esc(etapa)}</b><p>${esc(fechaHora(row.created_at))} · ${year(local(row.created_at).date)}</p></div></div>`
     }).join(''):`<p class="explain">Cuando hay consultas, Administración ve la fecha, el cliente, la propiedad, la vía de ingreso, el punto QR cuando corresponde y la etapa del CRM. El comercio ve estadísticas anónimas.</p>`
@@ -338,17 +444,50 @@
     return card(`<h2>Consultas web</h2><div class="flow"><div><strong>${s.t}</strong> ${s.t===1?"Interacción":"Interacciones"}</div>${ic('arrow')}<div><strong style="color:var(--gold)">${s.c}</strong> ${s.c===1?"Consulta":"Consultas"}</div>${ic('arrow')}<div><strong>${displayPct(s.c,s.t)}</strong> Conversión</div></div>
     <p class="explain">${explicacion}</p>
     ${a!==start||b!==end?btn('range','Ver todo el historial','link',0):''}`,'querybox')+
-    card(`<h2>Resultado por origen</h2><div class="tablewrap"><table><thead><tr><th>Origen</th><th>Ingresos</th><th>Consultas</th><th>Conversión</th></tr></thead><tbody>${resultados(names).map(([n,x,y,c])=>`<tr><td>${dot(c)} ${n}</td><td>${x}</td><td>${y}</td><td>${displayPct(y,x)}</td></tr>`).join('')}</tbody></table></div>`)+
+   card(`<h2>Origen de las consultas</h2><div class="tablewrap"><table><thead><tr><th>Origen</th><th>Ingresos</th><th>Consultas</th><th>Conversión</th></tr></thead><tbody>${per}</tbody><tfoot>${row('Total',s.t,s.c)}</tfoot></table></div>`)+
     more('Información de cada consulta',detalle)+explanation()
    }
 
+   function activityTable(){
+    const report='<th>Escaneos</th><th>Clics</th>'
+    const cells=d=>`<td>${d.q}</td><td>${d.l}</td><td>${d.t}</td><td>${d.c}</td>`
+    if(compare){
+      const group=(v,title)=>`<tbody><tr class="periodRow"><th scope="rowgroup" colspan="3">${title}</th></tr>`+v.parts.map(p=>`<tr><td>${mark(p.shop)}${p.shop.name}</td><td>${p.t}</td><td>${p.c}</td></tr>`).join('')+'</tbody>'
+      const rows=group(s,'Período completo')+(series.length>1?series.map(v=>group(v,span(v.a,v.b))).join(''):'')
+      modal('Actividad por comercio',`<p class="caption">${esc(nombre)} · ${span(a,b)}</p><div class="seriesTable"><table><thead><tr><th>Comercio</th><th>Interacciones</th><th>Consultas</th></tr></thead>${rows}<tfoot><tr><td>Total</td><td>${s.t}</td><td>${s.c}</td></tr></tfoot></table></div>`)
+      return
+    }
+    modal('Actividad por fecha',`<p class="caption">${subset.length===1?subset[0].name:esc(nombre)} · ${span(a,b)}</p><div class="seriesTable"><table><thead><tr><th>Fecha</th>${report}<th>Total</th><th>Consultas</th></tr></thead><tbody>${series.map(v=>`<tr><td>${span(v.a,v.b)}</td>${cells(v)}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${cells(s)}</tr></tfoot></table></div>`)
+   }
+   function graphLines(series,x,y,base,step,mode){
+    const len=series.length
+    const sets=compare?subset.map((shop,i)=>({key:d=>d.parts[i].t,color:shop.color,style:['','7 4','2 4'][i%3],name:shop.name})):[
+     {key:d=>d.t,color:'#7aaeff',name:'Interacciones',area:true},
+     {key:d=>d.c,color:'#e8c96a',name:'Consultas',thin:true}
+    ].filter((item,i)=>visible[i])
+    const shapes=sets.map((item,index)=>{
+      let d='',dots='',tags=''
+      for(let i=0;i<len;i++){
+        const value=item.key(series[i]),px=x(i),py=y(value)
+        if(i===0)d=`M${px} ${py}`
+        else d+=` C${x(i-1)+step*.38} ${y(item.key(series[i-1]))} ${px-step*.38} ${py} ${px} ${py}`
+        if((value||len===1)&&(step>6||mode===1))dots+=`<circle cx="${px}" cy="${py}" r="${len===1?4:3.4}" fill="${item.color}" stroke="#11151a" stroke-width="1.3"/>`
+        if((mode===30&&step>Math.max(40,String(value).length*10+18)||len===1)&&(!index||value>0)&&sets.length<=2){
+          const offset=index&&Math.abs(y(sets[0].key(series[i]))-py)<29?(i===len-1?-1:1)*Math.min(step*.36,23):0
+          tags+=`<text class="valueText" style="fill:${item.color}" x="${px+offset}" y="${py-10}" text-anchor="middle">${value}</text>`
+        }
+      }
+      return (item.area?`<path fill="url(#area)" d="${d} L${x(len-1)} ${base} H${x(0)}Z"/>`:'')+`<path d="${d}" fill="none" stroke="${item.color}" stroke-width="${item.thin?1.6:2.15}" stroke-dasharray="${item.style||'none'}" stroke-linecap="round"/>${dots}${tags}`
+    }).join('')
+    return {shapes,sets}
+   }
    function draw(){
     const el=$('.plot')
     if(!el)return
     const svg=el.querySelector('svg'),w=el.clientWidth,h=el.clientHeight
     if(w<10)return
     const len=series.length, variosAnios=year(a)!==year(b)
-    const max=Math.max(1,...series.map(x=>Math.max(visible[0]?x.t:0,visible[1]?x.c:0)))
+    const max=Math.max(1,...series.map(x=>compare?Math.max(...x.parts.map(p=>p.t)):Math.max(visible[0]?x.t:0,visible[1]?x.c:0)))
     const stepBase=10**Math.floor(Math.log10(max/5))
     const dy=Math.max(1,[1,2,3,5,10].map(n=>n*stepBase).find(n=>n>=max/5))
     const limit=Math.max(2,Math.ceil(max/dy))*dy
@@ -365,27 +504,17 @@
       const anchor=len===1||mode===30&&!variosAnios?'middle':!t?'start':t===ticks-1?'end':'middle'
       labels+=`<path d="M${px} ${top}V${base}" stroke="#ffffff09"/><text x="${px}" text-anchor="${anchor}" y="${base+21}">${txt}</text>`
     }
-    function linea(key,color,anotar){
-      let curve='',dots='',tags=''
-      series.forEach((v,i)=>{
-        const valor=v[key],px=x(i),py=y(valor)
-        if(anotar&&(len===1||mode===30&&step>String(max).length*9+10)&&!(visible[1]&&key==='t'&&v.c>v.t&&y(v.t)-y(v.c)<23))tags+=`<text class="valueText" x="${px}" y="${py-11}" text-anchor="middle">${valor}</text>`
-        curve+=i?` C${x(i-1)+step*.39} ${y(series[i-1][key])} ${px-step*.39} ${py} ${px} ${py}`:`M${px} ${py}`
-        if((valor||len===1)&&step>=7)dots+=`<circle cx="${px}" cy="${py}" r="${len===1?4:3.1}" fill="${color}" stroke="#10151c" stroke-width="1.6"/>`
-      })
-      const area=key==='t'?`<path fill="url(#area)" d="${curve} L${x(len-1)} ${base} H${x(0)}Z"/>`:''
-      return `${area}<path d="${curve}" fill="none" stroke="${color}" stroke-width="${key==='t'?2.15:1.8}" stroke-linecap="round"/>${dots}${tags}`
-    }
+   const {sets,shapes}=graphLines(series,x,y,base,step,mode)
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`)
-    svg.innerHTML=`<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7aaeff" stop-opacity=".32"/><stop offset="1" stop-color="#7aaeff" stop-opacity=".015"/></linearGradient></defs>${grid}${labels}${visible[0]?linea('t','#7aaeff',true):''}${visible[1]?linea('c','#e8c96a',!visible[0]):''}`
+    svg.innerHTML=`<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7aaeff" stop-opacity=".32"/><stop offset="1" stop-color="#7aaeff" stop-opacity=".015"/></linearGradient></defs>${grid}${labels}${shapes}`
     const tip=el.querySelector('.tip'),guide=el.querySelector('.guide');let index=0
     const hide=()=>{tip.hidden=guide.hidden=true}
     hide()
     const show=i=>{
       index=Math.max(0,Math.min(len-1,i))
       const v=series[index],px=x(index);guide.hidden=tip.hidden=false;guide.style.left=px+'px'
-      tip.style.left=Math.max(0,Math.min(w-176,px>w/2?px-187:px+11))+'px'
-      tip.innerHTML=`<b>${span(v.a,v.b)}</b>${visible[0]?`<div>${dot('blue')}Interacciones<strong>${v.t}</strong></div><div><span>QR · ${v.q} &nbsp; Enlaces · ${v.l}</span></div>`:''}${visible[1]?`<div>${dot('gold')}Consultas<strong>${v.c}</strong></div>`:''}`
+   tip.innerHTML=`<b>${span(v.a,v.b)}</b>${sets.map(k=>`<div><span>${k.name}</span><strong>${k.key(v)}</strong></div>`).join('')}${!compare&&visible[0]?`<div>QR · ${v.q} &nbsp; Enlaces · ${v.l}</div>`:''}`
+      tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,px>w/2?px-tip.offsetWidth-9:px+9))+'px'
     }
     const hit=e=>show(Math.round((e.clientX-el.getBoundingClientRect().left-l)/step))
     const openPoint=i=>{
@@ -404,6 +533,9 @@
    const observer=new ResizeObserver(draw)
    function render(){
     s=stats(a,b)
+    $('#scopeBox').classList.toggle('active',scope!=='all')
+    $('#contextLine').hidden=scope==='all'
+    $('#contextLine').innerHTML=scope==='all'?'':`<b>${mark(subset[0])}${subset[0].name}</b>${btn('all',ic('arrow')+'Ver todos los comercios','link')}`
     const index=$('#tab'+tab)
     $$('.tabs button').forEach((e,i)=>{e.setAttribute('aria-selected',i===tab);e.tabIndex=i===tab?0:-1})
     $$('#quick button').forEach(e=>{const n=+e.dataset.val;e.setAttribute('aria-pressed',b===end&&a===(n?end-n+1:start)&&(!n||a!==start))})
@@ -430,6 +562,8 @@
    function guardarFiltros(){
     const url=new URL(location.href)
     aplicarFiltrosEnURL(url)
+    if(scope==='all')url.searchParams.delete('comercio')
+    else url.searchParams.set('comercio',scope)
     if(url.href!==location.href)history.replaceState(history.state,'',url)
    }
    function viewTab(i,move=true){
@@ -445,85 +579,139 @@
     guardarFiltros()
     if($('.period').getBoundingClientRect().top<0)$('.tabs').scrollIntoView({block:'start'})
    }
+   function setScope(id){
+     if(id!=='all'&&!idsLocales.includes(id))return
+     scope=id;point=-1;chosen=null;visible=[true,true];compare=false
+     setup();syncHeader();render();guardarFiltros()
+   }
+   $('#scope').onchange=e=>setScope(e.target.value)
    const dialog=$('#dialog')
    function modal(title,content){
     $('#dialogName').textContent=title;$('#content').innerHTML=content;dialog.showModal()
    }
-   // Leaflet necesita su propia hoja dentro del árbol de estilos del informe.
-   function iniciarMapa(){
+   let liberarMapa
+   function syncHeader(){
+     const region=new Set(business.map(c=>String(c.provincia||'').trim()).filter(Boolean))
+     $('#ownerFacts').textContent=[nice(business.length,'comercio'),nice(referencias.length,'punto QR','puntos QR'),region.size===1?[...region][0]:''].filter(Boolean).join(' · ')
+   $('#businessNames').innerHTML=business.length===1?`<li class="singleChannel">${mark(business[0])}${business[0].addr}</li>`:business.map(c=>`<li><button data-action="local" data-ref="${c.id}" style="--channel:${c.color}" aria-pressed="${scope===c.id}" title="${scope===c.id?'Ver todos los comercios':'Ver solo '+c.name}">${mark(c)}<span><b>${c.name}</b><small>${c.addr}</small></span>${ic('next')}</button></li>`).join('')
+    $('#scopeBox').hidden=business.length===1
+    $('#scope').innerHTML=`<option value="all">Todos los comercios</option>`+business.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')
+    $('#scope').value=scope
+     $('#codigo').textContent=subset.length===1?subset[0].codigo||'':nombre
+     liberarMapa?.()
+     const conMapa=subset.filter(c=>c.geo)
+     $('.locator').hidden=!conMapa.length
+     $('.profile').classList.toggle('sinMapa',!conMapa.length)
+     if(conMapa.length)liberarMapa=iniciarMapa(conMapa)
+   }
+
+   // La ubicación se conserva. Si coincide, el marcador lleva los colores de todos los locales.
+   function iniciarMapa(lugares){
      const hoja=document.querySelector('link[rel="stylesheet"][href*="/leaflet@"]')
-     const mini=$('#miniMapa'), abrir=$('#plan')
+     const mini=$('#miniMapa'),abrir=$('#plan')
+     const ubicaciones=new Map()
+     for(const c of lugares){
+       const clave=c.geo.join(',')
+       if(!ubicaciones.has(clave))ubicaciones.set(clave,[])
+       ubicaciones.get(clave).push(c)
+     }
+     const compartida=ubicaciones.size===1&&lugares.length>1
+     const detalle=(compartida?'<p class="caption">Los comercios comparten la misma ubicación registrada.</p>':'')+
+       subset.map(c=>`<div class="placeAddress">${mark(c)}<div><b>${c.name}</b><small>${c.addr}</small></div>${mapsLink(c)}</div>`).join('')
+     const strip=$('.locator .mapStrip')
+     strip.innerHTML=atribucion+(subset.length===1?mapsLink(subset[0]):btn('mapa','Ver ubicaciones '+ic('arrow'),'geoLink'))
+     abrir.setAttribute('aria-label','Ampliar mapa de '+lugares.map(titulo).join(' y '))
+     abrir.hidden=false;mini.hidden=false;$('.mapError').hidden=true
+     let desmontar,cancelado=false
      function errorMini(){
-       abrir.hidden=true
-       abrir.onclick=()=>modal(nombre,`<p class="caption">Mapa no disponible. ${ubicacion}</p>${pieMapa}`)
+       if(cancelado)return
        mini.hidden=true
        $('.mapError').hidden=false
+       abrir.onclick=()=>modal(nombre,detalle)
      }
      if(!window.L||!hoja){errorMini();return}
      const lib=window.L
-     const pin=lib.divIcon({
-       className:'pinCanal',iconSize:[30,40],iconAnchor:[15,39],
-       html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 39C12 34 1 24 1 15a14 14 0 1 1 28 0c0 9-11 19-14 24Z" fill="#ebc961" stroke="#fff4cb" stroke-width="1.8"/><circle cx="15" cy="15" r="5.25" fill="#2d291c"/></svg>'
-     })
      function montar(el,grande){
        const mapa=lib.map(el,{
          attributionControl:false,zoomControl:false,dragging:grande,scrollWheelZoom:grande,
-         doubleClickZoom:grande,touchZoom:grande,keyboard:grande,boxZoom:grande,
-         tapHold:false
-       }).setView(coordenadas,16)
+         doubleClickZoom:grande,touchZoom:grande,keyboard:grande,boxZoom:grande,tapHold:false
+       })
+       function encuadrar(){
+         if(ubicaciones.size===1)mapa.setView(lugares[0].geo,16,{animate:false})
+         else mapa.fitBounds(lugares.map(c=>c.geo),{paddingTopLeft:[26,45],paddingBottomRight:[35,14],maxZoom:17,animate:false})
+       }
+       encuadrar()
        if(grande)lib.control.zoom({zoomInTitle:'Acercar',zoomOutTitle:'Alejar'}).addTo(mapa)
        const calles=lib.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19})
        let visibles=0
        calles.on('tileload',()=>{visibles++})
        calles.once('load',()=>{
-         if(visibles||!el.isConnected)return
+         if(cancelado||visibles||!el.isConnected)return
          if(grande){
            el.hidden=true
            $('#sinCalles').hidden=false
          }else errorMini()
        })
        calles.addTo(mapa)
-       lib.marker(coordenadas,{icon:pin,interactive:false,keyboard:false}).addTo(mapa)
-       const resize=new ResizeObserver(()=>mapa.invalidateSize({pan:true,animate:false}))
+       for(const [i,locales] of [...ubicaciones.values()].entries()){
+         const c=locales[0],id='pin-'+el.id+'-'+i
+         const colores=locales.map((local,j)=>{
+           const hi=(j+1)/locales.length
+           const separador=Math.min(.025,.15/locales.length)
+           return `<stop offset="${j/locales.length}" stop-color="${local.color}"/><stop offset="${hi-separador}" stop-color="${local.color}"/>`+
+             (hi<1?`<stop offset="${hi-separador}" stop-color="#fff"/><stop offset="${hi}" stop-color="#fff"/>`:'')
+         }).join('')
+         const gradiente=locales.length>1?`<defs><linearGradient id="${id}">${colores}</linearGradient></defs>`:''
+         const relleno=gradiente?'url(#'+id+')':c.color
+         const etiqueta=locales.map(titulo).join(' y ')
+         const pin=lib.divIcon({
+           className:'pinCanal',iconSize:[30,40],iconAnchor:[15,39],
+           html:`<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true">${gradiente}<path d="M15 39C12 34 1 24 1 15a14 14 0 1 1 28 0c0 9-11 19-14 24Z" fill="${relleno}" stroke="#fff" stroke-width="1.8"/><circle cx="15" cy="15" r="5.25" fill="#16191d"/></svg>`
+         })
+         const marker=lib.marker(c.geo,{icon:pin,interactive:grande,keyboard:grande,title:etiqueta}).addTo(mapa)
+         if(grande)marker.bindTooltip(esc(etiqueta),{direction:'top',offset:[0,-39]})
+       }
+       const resize=new ResizeObserver(()=>{mapa.invalidateSize({pan:true,animate:false});if(!grande)encuadrar()})
        resize.observe(el)
        return ()=>{resize.disconnect();mapa.remove()}
      }
      abrir.onclick=()=>{
        modal(nombre,`<div id="mapaGrande" class="mapCanvas" role="region" aria-label="Mapa de ${esc(nombre)}"></div>
          <p id="sinCalles" class="caption" hidden>No se pudo cargar el mapa.</p>
-         <p class="caption">${ubicacion}</p>${pieMapa}`)
+         <div class="mapStrip">${atribucion}</div>${detalle}`)
        const quitar=montar($('#mapaGrande'),true)
        dialog.addEventListener('close',quitar,{once:true})
      }
      const local=hoja.cloneNode()
-     local.onload=()=>montar(mini,false)
+     local.onload=()=>{if(!cancelado)desmontar=montar(mini,false)}
      local.onerror=errorMini
      root.prepend(local)
+     return ()=>{cancelado=true;desmontar?.();local.remove()}
    }
 
    // La lista ya pasó el filtro de catálogo de Administración.
    function iniciarSelector(){
      const field=$('#findChannel'),popup=$('#choices'),list=$('#channelList'),toggle=$('#toggle')
-     const opciones=canales.map(c=>{
-       const nombre=c.nombre||c.codigo||'Canal sin nombre'
-       const lugar=direccion(c)
-       return {id:c.id,nombre,lugar,codigo:c.codigo,busqueda:clean([nombre,lugar,c.codigo].join(' '))}
-     })
+     const opciones=directorio.map(g=>({
+       ...g,id:g.list[0].id,actual:g===actual,
+       busqueda:clean([g.nombre,rotulos.get(g.user),...g.list.flatMap(c=>[titulo(c),direccion(c),c.codigo])].join(' '))
+     })).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
      let matches=[],highlight=-1
      function bindChannel(i){
        const destino=opciones[i]
        closeChooser()
-       if(!destino||destino.id===canal.id)return
+       if(!destino)return
+       if(destino.actual){if(scope!=='all')setScope('all');return}
        const url=new URL(location.pathname,location.origin)
        url.searchParams.set('id',destino.id)
        aplicarFiltrosEnURL(url)
        location.assign(url)
      }
      function rowHTML(i){
-       const c=opciones[i],actual=c.id===canal.id
-       const detalle=[c.lugar,c.codigo!==c.nombre?c.codigo:null].filter(Boolean).join(' · ')
+       const {list,nombre,actual}=opciones[i],c=list[0]
+       const detalle=list.length===1?mark(c)+esc(direccion(c)||c.codigo):list.map(shop=>`<span class="lookupShop">${mark(shop)}${shop.name}</span>`).join('')
        return `<div class="optionRow" role="option" aria-selected="${actual}" id="opt${i}" data-channel="${i}">
-         <span><strong>${esc(c.nombre)}</strong><small>${esc(detalle)}</small></span>${actual?'<em>Actual</em>':''}
+         <span><strong>${esc(nombre)}</strong><small>${detalle}</small></span>${actual?'<em>Actual</em>':list.length>1?'<em>'+nice(list.length,'local','locales')+'</em>':''}
        </div>`
      }
      function updateList(){
@@ -608,12 +796,14 @@
     }
    }
    function download(){
-    const title=['actividad','puntos','horarios','consultas'][tab],begin=[[nombre,tabs[tab]],['Desde',iso(a)],['Hasta',iso(b)],['Corte',iso(end)],[]]
+    const title=['actividad','puntos','horarios','consultas'][tab],begin=[[nombre,tabs[tab]],['Comercio',subset.length===1?titulo(subset[0]):'Todos'],['Desde',iso(a)],['Hasta',iso(b)],['Corte',iso(end)],[]]
     let rows
     if(tab===0)rows=[['Desde','Hasta','Escaneos QR','Clics en enlace','Interacciones','Consultas','Sin vía (excluidos)'],...series.map(t=>[iso(t.a),iso(t.b),t.q,t.l,t.t,t.c,t.u])]
+    if(tab===0&&subset.length>1)rows.push([],['Comercio','Desde','Hasta','Escaneos QR','Clics en enlace','Interacciones','Consultas'],
+      ...series.flatMap(v=>v.parts.map(p=>[titulo(p.shop),iso(v.a),iso(v.b),p.q,p.l,p.t,p.c])))
     if(tab===1)rows=[['Ubicación','Escaneos','Participación','Última lectura','Consultas'],...nombres.map((name,i)=>[name,s.p[i],displayPct(s.p[i],s.q),last(i)?iso(last(i)):'',s.cp[i]])]
     if(tab===2)rows=[['Punto','Hora de Argentina','Escaneos'],...clockData().hours.map((n,i)=>[nombres[point]||'Todos',hour(i),n])]
-    if(tab===3)rows=[['Origen','Ingresos','Consultas','Conversión'],...resultados(nombres).map(([n,x,y])=>[n,x,y,displayPct(y,x)]),['Total',s.t,s.c,displayPct(s.c,s.t)]]
+    if(tab===3)rows=[['Origen','Ingresos','Consultas','Conversión'],...resultados().map(([n,x,y])=>[n,x,y,displayPct(y,x)]),['Total',s.t,s.c,displayPct(s.c,s.t)]]
    function csv(value){
       const cell=String(value??'')
       const safe=/^\s*[=+@-]/.test(cell)?"'"+cell:cell
@@ -621,7 +811,7 @@
     }
     const file=new Blob(['\uFEFF'+begin.concat(rows).map(r=>r.map(csv).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})
     const link=document.createElement('a')
-    link.href=URL.createObjectURL(file);link.download=`${String(canal.codigo||'canal').replace(/[^a-zA-Z0-9_-]/g,'-')}-${title}-${iso(a)}-${iso(b)}.csv`
+    link.href=URL.createObjectURL(file);link.download=`${String(subset.length===1?subset[0].codigo||'canal':'comercios').replace(/[^a-zA-Z0-9_-]/g,'-')}-${title}-${iso(a)}-${iso(b)}.csv`
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),2500)
    }
    $('.tabs').onkeydown=e=>{
@@ -631,15 +821,28 @@
     $('#tab'+tab).focus()
    }
    root.addEventListener('change',e=>{if(e.target.id==='interval'){mode=+e.target.value;render();$('#interval')?.focus({preventScroll:true})}})
+   root.addEventListener('change',e=>{
+     if(e.target.id==='pointSelect'){
+       point=Number(e.target.value);chosen=null;render();$('#pointSelect')?.focus({preventScroll:true})
+     }
+   })
    root.addEventListener('pointerdown',e=>{if($('.plot')&&!e.target.closest('.plot')){$('.guide').hidden=true;$('.tip').hidden=true}})
    root.addEventListener('click',e=>{
     const hit=e.target.closest('button[data-action]');if(!hit)return
     const v=+hit.dataset.val
     switch(hit.dataset.action){
+   case 'compare': compare=!compare;render();$('.compareBtn')?.focus({preventScroll:true});break
+    case 'local': {
+      const near=hit.closest('#view')
+      setScope(scope===hit.dataset.ref?'all':hit.dataset.ref)
+      if(near)$('.period').scrollIntoView({block:'start'})
+      $('#scope').focus({preventScroll:true});break
+    }
+    case 'all':setScope('all');$('#scope').focus({preventScroll:true});break
     case 'tab': viewTab(v);if(!hit.closest('.tabs'))$('#tab'+tab).focus({preventScroll:true});break
     case 'range': changeRange(v?Math.max(start,end-v+1):start,end);break
     case 'hours': point=v;chosen=null;viewTab(2);$('#tab2').focus({preventScroll:true});break
-    case 'point': point=v;chosen=null;render();$('[data-action=point][aria-pressed=true]').focus({preventScroll:true});break
+    case 'point': point=v;chosen=null;render();$('#pointSelect')?.focus({preventScroll:true});break
     case 'hour': chosen=v;hourDetail();break
     case 'part': {
        const [,lo,hi]=bands[v],h=clockData().hours
@@ -661,7 +864,7 @@
       $('#from').value=iso(Math.max(start,Date.UTC(Math.floor(v/12),v%12,1)/days))
       $('#until').value=iso(Math.min(end,Date.UTC(Math.floor(v/12),v%12+1,0)/days))
       mostrarFechas();$('#problem').hidden=true;break
-    case 'table':modal('Actividad por fecha',`<p class="caption">${span(a,b)}</p><table><thead><tr><th>Fecha</th><th>QR</th><th>Enlaces</th><th>Total</th><th>Consultas</th></tr></thead><tbody>${series.map(v=>`<tr><td>${span(v.a,v.b)}</td><td>${v.q}</td><td>${v.l}</td><td>${v.t}</td><td>${v.c}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td>${s.q}</td><td>${s.l}</td><td>${s.t}</td><td>${s.c}</td></tr></tfoot></table>`);break
+    case 'table':activityTable();break
     case 'close':dialog.close();break
     case 'export':download();break
     }
@@ -672,7 +875,7 @@
    document.getElementById('loadingView').hidden=true
    host.hidden=false
    iniciarSelector()
-   if(coordenadas)iniciarMapa()
+   syncHeader()
    document.title=document.title.replace('Informe de canal',()=>nombre+' · Informe de canal')
 
 
