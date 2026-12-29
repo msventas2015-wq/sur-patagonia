@@ -415,15 +415,34 @@
     if($('#selectedhour'))hourDetail()
     $('#status').textContent=tabs[tab]+' · '+span(a,b)+' · '+s.t+(s.t===1?' interacción y ':' interacciones y ')+plural(s.c,'consulta')
    }
+   function aplicarFiltrosEnURL(url){
+    const params=url.searchParams
+    if(tab)params.set('seccion',tabs[tab])
+    else params.delete('seccion')
+    if(a!==start||b!==end){
+      params.set('desde',iso(a))
+      params.set('hasta',iso(b))
+    }else{
+      params.delete('desde')
+      params.delete('hasta')
+    }
+   }
+   function guardarFiltros(){
+    const url=new URL(location.href)
+    aplicarFiltrosEnURL(url)
+    if(url.href!==location.href)history.replaceState(history.state,'',url)
+   }
    function viewTab(i,move=true){
     tab=i
     render()
+    guardarFiltros()
     if(move&&$('.tabs').getBoundingClientRect().top<0)$('.tabs').scrollIntoView({block:'start'})
    }
    function changeRange(x,y){
     $("#ajusteFechas")?.remove()
     a=x;b=y;mode=modoInicial(a,b);chosen=null;visible=[true,true]
     render()
+    guardarFiltros()
     if($('.period').getBoundingClientRect().top<0)$('.tabs').scrollIntoView({block:'start'})
    }
    const dialog=$('#dialog')
@@ -497,11 +516,7 @@
        if(!destino||destino.id===canal.id)return
        const url=new URL(location.pathname,location.origin)
        url.searchParams.set('id',destino.id)
-       if(tab)url.searchParams.set('seccion',tabs[tab])
-       if(a!==start||b!==end){
-         url.searchParams.set('desde',iso(a))
-         url.searchParams.set('hasta',iso(b))
-       }
+       aplicarFiltrosEnURL(url)
        location.assign(url)
      }
      function rowHTML(i){
