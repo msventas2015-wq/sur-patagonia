@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
+  "admin/informe-canal.html": "c30814681e6511e686fa9faa619198ecc2226476be41f5a848708f44fd087495",
+  "js/informe-canal-pasivo.mjs": "cc38d8fb57ff1fbb4730af6b98e7dd9b46b7160dfec269db1b8d62a14d68d32e",
+  "css/informe-canal-pasivo.css": "ce9d02aa759d80f78dd4c678b0a1e8ec7baab69c8c10f0baa952abdc6c2fd466",
   "colaboradores/propietario.html": "b085e9b3086edc1bc97f355ffb45b247b1795f89ece19df3320eefb81618d9b8",
   "colaboradores/desarrollador.html": "792980c0180d2883f209743fe14f934d3d36393cb12d727e6f4d3cf1b8a5d7c4",
   "colaboradores/login.html": "c9b0f2d80d157f56ff21bcac63fc1b42373c8370ddf893f1895688bd3bdfdeef",
@@ -46,10 +49,10 @@ const cambios = {
 const rutas = new Map(m.assets.map(f => [f.path, f]));
 for (const [path, sha256] of Object.entries(cambios)) rutas.set(path, {path, sha256});
 m.assets = [...rutas.values()];
-if (m.version !== 1 || m.assets.length !== 1123 || m.runtime.length !== 28)
+if (m.version !== 1 || m.assets.length !== 1125 || m.runtime.length !== 28)
   throw Error("manifest_invalid");
 const all = [...m.assets, ...m.runtime];
-if (new Set(all.map(f => f.path)).size !== 1151) throw Error("duplicate_path");
+if (new Set(all.map(f => f.path)).size !== 1153) throw Error("duplicate_path");
 
 for (const f of all) {
   if (typeof f.path !== "string" || f.path.startsWith("/") ||
