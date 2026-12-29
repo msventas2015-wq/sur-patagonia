@@ -609,7 +609,8 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
 import { canalVisible, canalEnCatalogo, crearFiltroDeCatalogo } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 import { aplicarConfigVisual, leerConfigVisual } from '../js/panel-config.js'
 
 const supabase = createClient(
@@ -626,10 +627,10 @@ try {
 }
 
 // ── Auth ─────────────────────────────────────────────────────
-const { data: authData, error: authError } = await supabase.auth.getSession()
+const { data: authData, error: authError } = await sesionColaborador(supabase)
 const session = authData?.session || null
 const meta = session?.user?.app_metadata || {}
-if (authError) {
+if (authError || (meta.tipo_acceso === 'desarrollador' && !meta.proyecto_slug)) {
   document.getElementById('syncStatus').textContent = 'No se pudo verificar la sesión'
   document.getElementById('kpiRow').innerHTML = '<div class="kpi" style="grid-column:1/-1"><div class="empty-msg data-error">No se pudo verificar tu acceso. Revisá la conexión y volvé a intentar.</div></div>'
   const heroBadge = document.getElementById('proyHeroBadge')

@@ -336,6 +336,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
+  import { sesionColaborador } from '../js/acceso-colaborador.mjs?v=1'
   import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 
   const supabase = createClient(
@@ -860,13 +861,14 @@
 
   window.addEventListener('pagehide', destroyOwnerMap)
 
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) {
+  const { data: { session }, error: falloAcceso } = await sesionColaborador(supabase)
+  if (falloAcceso) {
+    view.textContent = 'No se pudo verificar tu sesión. Recargá la página o volvé a ingresar.'
+  } else if (!session) {
     location.replace('login.html')
   } else {
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    const meta = user?.app_metadata || {}
-    if (userError || !user || meta.rol !== 'colaborador') {
+    const meta = session.user.app_metadata || {}
+    if (meta.rol !== 'colaborador') {
       await supabase.auth.signOut()
       location.replace('login.html')
     } else if (meta.tipo_acceso !== 'propietario') {

@@ -241,6 +241,16 @@ Deno.serve(async (req) => {
       return errorResponse(502, 'INVALID_AUTH_RESPONSE', 'Auth devolvió un identificador inválido.')
     }
 
+    // No confirmar un alta si Auth no devuelve exactamente el permiso solicitado.
+    const asignado = data.user.app_metadata
+    if (asignado?.rol !== rol || (asignado.tipo_acceso ?? '') !== tipoAcceso ||
+        (asignado.proyecto_slug ?? '') !== proyectoSlug) {
+      const { error: cleanupError } = await adminClient.auth.admin.deleteUser(userId)
+      return errorResponse(502, 'ACCESS_NOT_CONFIRMED', cleanupError
+        ? 'No se pudo confirmar ni revertir el alta. Revisá la cuenta antes de reintentar.'
+        : 'No se confirmó el acceso elegido. Se revirtió el alta.')
+    }
+
     // El perfil privado se guarda después de Auth. Si falla, se compensa el alta
     // para no dejar una cuenta incompleta que la interfaz no pueda administrar.
     const { error: perfilError } = await callerClient.rpc('admin_guardar_usuario_perfil_2f', {
@@ -254,7 +264,7 @@ Deno.serve(async (req) => {
         code: perfilError.code,
         cleanup_failed: Boolean(cleanupError),
       })
-      const duplicado = perfilError.code === '23505'
+      const duplicado = !cleanupError && perfilError.code === '23505'
       return errorResponse(
         duplicado ? 409 : 500,
         duplicado ? 'DNI_ALREADY_EXISTS' : 'PROFILE_CREATE_FAILED',

@@ -182,6 +182,14 @@
       border: 1px solid rgba(201,168,76,.28); background: rgba(201,168,76,.06);
       color: #d9c57f; font-size: .72rem; line-height: 1.5;
     }
+
+    #accesoColaborador { margin:auto; box-sizing:border-box; width:min(380px,calc(100vw - 32px)); padding:24px; max-height:90dvh; overflow:auto; color:inherit; }
+    #accesoColaborador::backdrop { background:rgba(0,0,0,.78); backdrop-filter:blur(6px); }
+    #accesoColaborador .modal-sub { overflow-wrap:anywhere; }
+    #accesoColaborador select { width:100%; min-width:0; text-overflow:ellipsis; padding-right:2.25rem; }
+    #accesoColaborador :is(button,select) { min-height:44px!important; }
+    #accesoColaborador .modal-acciones { flex-wrap:wrap; }
+    #accesoColaborador button:disabled { opacity:.55; cursor:default; }
   </style>
 <link rel="stylesheet" href="../css/admin-theme.css?v=unificado-01" />
 <style id="usuarios-unificado">
@@ -485,6 +493,7 @@ html:not(#_) body div.modal-box{background-image:initial!important;background-po
           <div class="f-group">
             <label>Tipo de acceso</label>
             <select id="uTipoAcceso" class="admin-input" onchange="onTipoAccesoChange()">
+              <option value="" selected disabled>Elegí un tipo de acceso</option>
               <option value="pasivo">Pasivo — Solo métricas (punto de venta)</option>
               <option value="activo">Activo — Métricas + consultas + CRM (inmo/vendedor)</option>
               <option value="desarrollador">Desarrollador — Panel de proyecto (desarrollador)</option>
@@ -598,6 +607,31 @@ html:not(#_) body div.modal-box{background-image:initial!important;background-po
   </div>
 </div>
 
+<dialog id="accesoColaborador" class="modal-box" aria-labelledby="tituloAcceso">
+  <form id="formAcceso">
+    <div class="modal-titulo" id="tituloAcceso">Configurar acceso de colaborador</div>
+    <div class="modal-sub" id="cuentaAcceso"></div>
+    <div class="modal-grupo">
+      <label for="tipoConfirmado">Tipo de acceso</label>
+      <select class="admin-input" id="tipoConfirmado" required>
+        <option value="" disabled selected>Elegí un acceso</option>
+        <option value="pasivo">Pasivo</option>
+        <option value="activo">Activo</option>
+        <option value="desarrollador">Desarrollador</option>
+        <option value="propietario">Propietario</option>
+      </select>
+    </div>
+    <div class="modal-grupo" id="grupoProyecto" hidden>
+      <label for="proyectoConfirmado">Proyecto asignado</label>
+      <select class="admin-input" id="proyectoConfirmado"></select>
+    </div>
+    <div class="modal-acciones">
+      <button type="button" class="btn-cancel u-txt" id="cancelarAcceso">Cancelar</button>
+      <button type="submit" class="btn-primary" id="guardarAcceso" disabled>Guardar acceso</button>
+    </div>
+  </form>
+</dialog>
+
 <script type="module">
 import { canalVisible } from '../js/admin-canal-visibilidad.js?v=catalogo-20261001-57'
 const filtroEstadoCanal = { value: 'activo' }
@@ -684,7 +718,7 @@ async function cargarUsuarios() {
 
     const accesoHtml = esColab ? `
       <select class="admin-input sel-txt"
-              onchange="cambiarTipoAcceso('${esc(u.id)}', this.value, this)">
+              onchange="cambiarTipoAcceso('${esc(u.id)}', this)">
         ${sinTipo ? '<option value="" selected disabled>Sin configurar</option>' : ''}
         <option value="pasivo"       ${tipoAcceso === 'pasivo'       ? 'selected':''}>Pasivo</option>
         <option value="activo"       ${tipoAcceso === 'activo'       ? 'selected':''}>Activo</option>
@@ -693,7 +727,7 @@ async function cargarUsuarios() {
       </select>
       ${tipoAcceso === 'desarrollador' ? `
       <select class="admin-input sel-txt sel-proy"
-              onchange="cambiarProyectoSlug('${esc(u.id)}', this.value)">
+              onchange="cambiarProyectoSlug('${esc(u.id)}', this)">
         <option value="">— Proyecto —</option>
         ${proyectoOpts}
       </select>` : ''}
@@ -762,8 +796,12 @@ document.getElementById('btnCrear').addEventListener('click', async () => {
   if (pass !== pass2)  { mostrar('Las contraseñas no coinciden.', 'err'); return }
 
   const tipoAcceso = rol === 'colaborador'
-    ? (document.getElementById('uTipoAcceso')?.value || 'pasivo')
+    ? document.getElementById('uTipoAcceso').value
     : null
+  if (rol === 'colaborador' && !tipoAcceso) {
+    mostrar('Elegí el tipo de acceso del colaborador.', 'err')
+    return
+  }
   const proyectoSlug = tipoAcceso === 'desarrollador'
     ? (document.getElementById('uProyectoSlug')?.value || '')
     : null
@@ -807,7 +845,7 @@ document.getElementById('btnCrear').addEventListener('click', async () => {
     return
   }
 
-  const esDesarrollador = rol === 'colaborador' && document.getElementById('uTipoAcceso')?.value === 'desarrollador'
+  const esDesarrollador = tipoAcceso === 'desarrollador'
   const esPropietario = rol === 'colaborador' && tipoAcceso === 'propietario'
   const siguientePaso = esDesarrollador
     ? 'Ingresará al panel de proyecto.'
@@ -831,6 +869,12 @@ window.cambiarRol = async (id, sel, email) => {
     alert('No podés quitarte el rol admin a vos mismo: perderías el acceso al panel.')
     cargarUsuarios()
     return
+  }
+  if (nuevoRol === 'colaborador') {
+    const cuenta = _usuariosAdmin.find(u => u.id === id)
+    if (!cuenta) return cargarUsuarios()
+    sel.value = cuenta.rol === 'sin rol' ? '' : cuenta.rol
+    return pedirAcceso(cuenta)
   }
   if (!confirm(`¿Cambiar el rol de ${email} a "${nuevoRol}"?`)) {
     cargarUsuarios()
@@ -896,25 +940,78 @@ window.toggleUsuario = async (id, desactivado) => {
   cargarUsuarios()
 }
 
-// ── Cambiar tipo de acceso del colaborador ────────────────
-window.cambiarTipoAcceso = async (userId, tipo) => {
-  const { error } = await supabase.rpc(
-    'admin_set_tipo_acceso',
-    { p_user_id: userId, p_tipo: tipo }
-  )
-  if (error) {
-    alert('Error al cambiar el acceso: ' + error.message)
-    cargarUsuarios()
-    return
-  }
-  cargarUsuarios()
-}
+// El cambio de rol, el permiso y el proyecto se confirman juntos.
+const dialogoAcceso = document.getElementById('accesoColaborador')
+const tipoConfirmado = document.getElementById('tipoConfirmado')
+const proyectoConfirmado = document.getElementById('proyectoConfirmado')
+const guardarAcceso = document.getElementById('guardarAcceso')
+let cuentaEnEdicion
+let guardandoAcceso = false
 
-// ── Cambiar proyecto del desarrollador ───────────────────
-window.cambiarProyectoSlug = async (userId, slug) => {
-  if (!slug) return
-  const { error } = await supabase.rpc('admin_set_proyecto_slug', { p_user_id: userId, p_slug: slug })
-  if (error) alert('Error al asignar proyecto: ' + error.message)
+function actualizarAcceso() {
+  const necesitaProyecto = tipoConfirmado.value === 'desarrollador'
+  document.getElementById('grupoProyecto').hidden = !necesitaProyecto
+  proyectoConfirmado.required = necesitaProyecto
+  guardarAcceso.disabled = !tipoConfirmado.value || (necesitaProyecto && !proyectoConfirmado.value)
+}
+function pedirAcceso(cuenta, tipo = '') {
+  if (!cuenta || guardandoAcceso) return
+  cuentaEnEdicion = cuenta
+  document.getElementById('cuentaAcceso').textContent = cuenta.email
+  tipoConfirmado.value = tipo
+  proyectoConfirmado.replaceChildren(new Option('Elegí un proyecto', ''))
+  for (const p of _proyectos) {
+    if (p.slug) proyectoConfirmado.add(new Option(p.nombre, p.slug))
+  }
+  if (cuenta.tipo_acceso === 'desarrollador') proyectoConfirmado.value = cuenta.proyecto_slug || ''
+  actualizarAcceso()
+  dialogoAcceso.showModal()
+  ;(tipo ? proyectoConfirmado : tipoConfirmado).focus()
+}
+tipoConfirmado.onchange = proyectoConfirmado.onchange = actualizarAcceso
+document.getElementById('cancelarAcceso').onclick = () => dialogoAcceso.close()
+document.getElementById('formAcceso').onsubmit = event => {
+  event.preventDefault()
+  if (guardarAcceso.disabled || guardandoAcceso) return
+  const tipo = tipoConfirmado.value
+  dialogoAcceso.close()
+  aplicarAcceso(cuentaEnEdicion, tipo, tipo === 'desarrollador' ? proyectoConfirmado.value : null)
+}
+async function aplicarAcceso(cuenta, tipo, proyecto) {
+  if (guardandoAcceso || !cuenta) return
+  guardandoAcceso = true
+  const tabla = document.getElementById('tbodyUsuarios')
+  tabla.inert = true
+  try {
+    const { data, error } = await supabase.rpc('admin_configurar_acceso_v1', {
+      p_user_id: cuenta.id, p_tipo: tipo, p_proyecto: proyecto,
+      p_rol_anterior: cuenta.rol, p_tipo_anterior: cuenta.tipo_acceso ?? null,
+      p_proyecto_anterior: cuenta.proyecto_slug || null
+    })
+    if (error) throw error
+    if (data?.rol !== 'colaborador' || data.tipo_acceso !== tipo || (data.proyecto_slug || null) !== proyecto)
+      throw new Error('No se pudo confirmar el acceso. Revisá la lista actualizada.')
+  } catch (error) {
+    alert(error.message || 'No se pudo confirmar el cambio.')
+  } finally {
+    try { await cargarUsuarios() }
+    finally { tabla.inert = false; guardandoAcceso = false }
+  }
+}
+window.cambiarTipoAcceso = (id, selector) => {
+  const cuenta = _usuariosAdmin.find(u => u.id === id)
+  if (!cuenta) return cargarUsuarios()
+  const tipo = selector.value
+  selector.value = cuenta.tipo_acceso || ''
+  if (tipo === 'desarrollador') return pedirAcceso(cuenta, tipo)
+  return aplicarAcceso(cuenta, tipo, null)
+}
+window.cambiarProyectoSlug = (id, selector) => {
+  const cuenta = _usuariosAdmin.find(u => u.id === id)
+  if (!cuenta) return cargarUsuarios()
+  const proyecto = selector.value
+  selector.value = cuenta.proyecto_slug || ''
+  if (proyecto) return aplicarAcceso(cuenta, 'desarrollador', proyecto)
 }
 
 // ── Modal editar titular ──────────────────────────────────
@@ -1117,6 +1214,8 @@ function limpiarForm() {
   document.getElementById('uPassword').value  = ''
   document.getElementById('uPassword2').value = ''
   document.getElementById('uRol').value       = 'agente'
+  document.getElementById('uTipoAcceso').value = ''
+  document.getElementById('uProyectoSlug').value = ''
   onRolChange()
 }
 
