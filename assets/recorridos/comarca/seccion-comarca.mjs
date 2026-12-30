@@ -1,4 +1,5 @@
 // Portada compartida por Inicio y Propiedades.
+// Capturas de vistaInicial con solo los marcadores originales de la casa y la chacra de Villa Turismo.
 const portadaURL = nombre => new URL(nombre, import.meta.url).href;
 const rutaVisor = new URL(import.meta.url).pathname.startsWith('/maqueta/')
   ? '/visor/recorra-la-comarca' : '/recorra-la-comarca';
@@ -17,10 +18,10 @@ function montarRecorrido(section) {
       <h2 id="comarca-titulo" class="section-title">Recorra la <em>ciudad</em></h2>
     </div>
     <div class="comarca-portada">
-      <button type="button" class="comarca-entrar" aria-expanded="false" aria-controls="comarca-visor" aria-labelledby="comarca-pregunta comarca-invitacion">
+      <button type="button" class="comarca-entrar" aria-expanded="false" aria-controls="comarca-visor" aria-labelledby="comarca-pregunta comarca-invitacion" aria-description="Vista aérea con dos propiedades en Villa Turismo, una casa y una chacra.">
         <picture>
-          <source media="(max-width: 720px)" width="1000" height="900" srcset="${portadaURL('comarca-portada-360-movil.jpg')}">
-          <img src="${portadaURL('comarca-portada-360.jpg')}" width="1920" height="933"
+          <source media="(max-width: 720px)" width="1000" height="900" srcset="${portadaURL('comarca-portada-360-movil.jpg?v=2')}">
+          <img src="${portadaURL('comarca-portada-360.jpg?v=2')}" width="1920" height="933"
             alt="Vista desde Terrazas del Piltriquitrón en Hora azul. La Vía Láctea sobre el valle de El Bolsón." loading="lazy" decoding="async">
         </picture>
         <span class="comarca-accion comarca-marco">
