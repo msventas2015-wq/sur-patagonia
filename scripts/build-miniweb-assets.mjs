@@ -5,9 +5,15 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
-  "proyectos.html": "2ae3f4859bec3b6c11c894dd85b98e3ff78cf0bc2a546381f1525026b6d8ae99",
-  "propiedades.html": "9a116d5fcdfef96fa223ea57b5333139cc6a52378d01e89b64a597eeec0db8ed",
-  "servicios.html": "58b01a208e9934eba0b2a158dd9c944aee25b535cf4a8582bd66b2d90887e1e3",
+  "js/burbuja-contacto.js": "751f39cb816100e888325bc1e93a6f9486ed05ce570aeff65fed78c56d544939",
+  "assets/recorridos/comarca/seccion-comarca.mjs": "cf27e34ef5be1ea53fe89dd02dd764102a85ab4a03cdef25104a6a9cb9568072",
+  "assets/recorridos/comarca/seccion-comarca.css": "2cb91810c10cefbc803e2973af54c178168c06c94b9a000789345014d6059c38",
+  "propiedad.html": "6cbfdffb1ca93458d11d2db4d55af201f571612658ef6495b241032f185e5b82",
+  "assets/recorridos/comarca/comarca-portada-360.jpg": "ad8709f77a4903c0f7625f792e7410f3933e8b58b9f50a49b4bb1d889c23fa98",
+  "assets/recorridos/comarca/comarca-portada-360-movil.jpg": "98d4c9a45544b24b19d729f5a0a751b133c1ff0cbe916378dc7d43939927058b",
+  "proyectos.html": "84e7ca3dd6b9f86ad94bccf4304fece4203bcd3d0390f3c4e5e2f29bc7623a06",
+  "propiedades.html": "a430e00cb97c673f7e3354d328f6c93d032d628625b7a093e669e50f9d48f12b",
+  "servicios.html": "ad21df4f6e523f95dc03d0b96f2e3834d46dd67199e59a7056f9dde1f742cb16",
   "assets/servicios/cipreses-andinos-360.webp": "1a37925b8d48fb98edb2134d9f325e8d497449b66c67cf7af720fb9617233ff4",
   "assets/servicios/cipreses-andinos-cenital.webp": "d973987271db766df716a31c276e4d9f1a0ee25fc8abae117e40f83b84a8e813",
   "assets/servicios/cipreses-andinos-consulta.jpg": "050a330331e30db76c09a7f549e42028bfe80c1c1f352b38c556b31a0f901973",
@@ -21,7 +27,7 @@ const cambios = {
   "assets/servicios/cipreses-andinos-portada.jpg": "564e3d6d383211d022ce0969b463f0582da3a8c25abe960ccb2bb11c1978967f",
   "assets/servicios/cipreses-andinos-tramo.jpg": "ff3417c0dc1bc926d8247f918ce9757b17b63bae1f01c9c479797857c34cddd6",
   "assets/servicios/montserrat.css": "f0c27cabf5d987a60fdbf1eb3d21af216ba5f91dc44d318f8cefb6690d7d2d94",
-  "index.html": "469c2a9efa8c9bc742ca892fac3c4f861aa9fc8f0d74aa82d12deeee775faa30",
+  "index.html": "440daeaba72e8600385eb00336e4b23e00d7ea8266f8c17d5035e17d47308c48",
   "admin/informe-canal.html": "59dd551c8d6ebf61d30659f25731936ff6dcf04de36173f1fa0595a0186e4589",
   "js/informe-canal-pasivo.mjs": "5cad739814a650b047495991cc5e6348ed47a60f66dc385bcb68ad6bfe02d022",
   "css/informe-canal-pasivo.css": "878b978f73a35b974ed32c2d9089c2c905eb18434891a2e672a498bc29e58c9d",

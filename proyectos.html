@@ -335,18 +335,6 @@ footer.ig-foot{padding:4rem var(--edge) 2rem}
 .ig-ftop{grid-template-columns:minmax(0,1.2fr) minmax(230px,1fr) minmax(250px,1fr);gap:clamp(24px,4vw,64px)}
 .ig-d{overflow-wrap:break-word}
 html{scroll-padding-block:calc(var(--navH) + 18px) 88px}
-#bcBtn{display:inline-flex;align-items:center;justify-content:center;gap:11px;right:24px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:auto;height:54px;padding:0 25px 0 21px;background:var(--gold);color:#080808;font:600 .94rem/1.2 Montserrat,sans-serif;text-transform:none;letter-spacing:.015em;box-shadow:0 5px 24px #0006,0 0 0 1px #08080833;z-index:950}
-#bcBtn:hover,#bcBtn:focus-visible{background:var(--gold-light);transform:none}
-#bcBtn svg{width:26px;height:26px;stroke-width:1.8}
-#bcBtn span{position:static;display:block;width:auto;height:auto;margin:0;clip:auto;overflow:visible}
-#bcBtn:is(.clear,.bc-oculta),.menuOpen #bcBtn,.bc-abierto #bcBtn{visibility:hidden;opacity:0;pointer-events:none}
-@media(max-width:1120px){
- #bcHost:has(#bcBtn:not(.clear,.bc-oculta))::before{content:'';position:fixed;z-index:949;inset:auto 0 0;height:calc(72px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--stroke)}
- .menuOpen #bcHost::before,.bc-abierto #bcHost::before{visibility:hidden}
- #bcBtn{inset:auto 0 calc(11px + env(safe-area-inset-bottom,0px));margin:auto;width:fit-content;max-width:calc(100% - 32px);height:50px;padding-inline:24px 27px;box-shadow:none;font-size:.92rem}
- #bcBtn svg{width:24px;height:24px}
- html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
-}
 #bcPanel {max-height:calc(100dvh - 36px);overscroll-behavior:contain}
 #bcPanel input,#bcPanel textarea{font-size:16px}
 #bcPanel .bc-cerrar{min-width:44px;min-height:44px}
@@ -549,19 +537,15 @@ body.menuOpen{overflow:hidden}
 <script type="module">
 import { supabase, enviarContactoSeguro, getSiteConfig } from './js/config.js'
 import { cardInventory, projectCard } from './js/proyectos-ficha.mjs'
-import './js/burbuja-contacto.js'
+import './js/burbuja-contacto.js?v=2'
 
 const $ = selector => document.querySelector(selector)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const nav = $('#nav'), menu = $('#navLinks'), burger = $('#navBurger')
-const bubble = $('#bcBtn'), panel = $('#bcPanel')
+const bubble = $('#bcBtn')
 const form = $('#formContacto'), motive = $('#cMotivo'), message = $('#cMensaje')
 const feedback = $('#alertaContacto'), guide = $('#contactGuide')
 
-// El botón conserva el formulario compartido y su vía de envío.
-bubble.querySelector('span').textContent = 'Hacé tu consulta'
-bubble.setAttribute('aria-label', 'Hacé tu consulta')
-$('#bcAlerta').setAttribute('role','status')
 function estadoAccesible() {
   const navOpen = menu.classList.contains('open')
   const dialogOpen = document.body.classList.contains('bc-abierto')
@@ -570,7 +554,6 @@ function estadoAccesible() {
   nav.inert = dialogOpen
   $('.nav-logo').inert = navOpen
   $('#bcHost').inert = navOpen
-  panel.inert = !dialogOpen
 }
 new MutationObserver(estadoAccesible).observe(bubble, {attributes:true, attributeFilter:['aria-expanded']})
 estadoAccesible()
@@ -591,8 +574,8 @@ nav.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   const abierto = menu.classList.contains('open')
   if (e.key === 'Escape' && abierto) abrirMenu(false)
-  if (e.key !== 'Tab' || (!abierto && !document.body.classList.contains('bc-abierto'))) return
-  const items = [...(abierto ? nav : panel).querySelectorAll('a,button,input,textarea,select')]
+  if (e.key !== 'Tab' || !abierto) return
+  const items = [...nav.querySelectorAll('a,button,input,textarea,select')]
     .filter(el => el.getClientRects().length && !el.closest('[inert]') && !el.disabled)
   const primero = items[0], ultimo = items[items.length - 1]
   if (document.activeElement === (e.shiftKey ? primero : ultimo)) {
@@ -602,7 +585,6 @@ document.addEventListener('keydown', e => {
 })
 function actualizarBarra() {
   nav.classList.toggle('scrolled', scrollY > 60)
-  bubble.classList.toggle('clear', $('#contacto').getBoundingClientRect().top < innerHeight - 24)
 }
 addEventListener('scroll', actualizarBarra, {passive:true})
 addEventListener('resize', () => {
