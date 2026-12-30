@@ -1184,7 +1184,16 @@ footer{padding-bottom:66px}
 #report .sub{font-size:14px;color:var(--muted)}
 #report .blue{color:var(--blue)}#report .gold{color:var(--gold)}
 #frame :where(section,#mensajes,.surface,#origins){scroll-margin-top:16px}
-#frame .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+#frame .quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:18px}
+#frame .viewMetric{--tone:var(--fg);text-align:left;min-width:0;justify-content:stretch}
+#frame .viewMetric .chev{width:14px;margin-left:auto}
+#frame .viewMetric[aria-expanded=true] .chev{transform:rotate(180deg)}
+#viewHelp{grid-column:1/-1;order:1;justify-self:center;margin:0;color:var(--soft);font-size:14px;line-height:1.5;max-width:68ch}
+@container app (max-width:1160px){
+ #frame .quick{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #frame .quick .metric{grid-column:span 2}
+ #frame .quick [data-focus]{grid-column:span 3}
+}
 .metric{display:grid;align-content:space-between;gap:10px;padding:18px 20px 16px;border-radius:12px;border:1px solid var(--br);position:relative;background:linear-gradient(125deg,#1a1e23ee,#13171cee);transition:border-color .15s}
 .metric::before{content:"";position:absolute;inset:19px auto 19px 0;background:var(--tone);width:2px;border-radius:3px}
 .metric>span,.metric>b,.metric small{display:flex;align-items:center;gap:9px}
@@ -1293,6 +1302,10 @@ footer{padding-bottom:66px}
 }
 @container app (max-width:840px){
  #frame .quick{grid-template-columns:1fr 1fr;gap:10px}
+ #frame .quick .metric{grid-column:span 1}
+ #frame .quick .viewMetric{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:18px}
+ #frame .viewMetric strong{grid-column:1;grid-row:1/3}
+ #viewHelp{order:0;justify-self:start;padding:0 5px 6px}
  .briefline small{display:block;font-size:13px}
  .onechannel{display:flex;flex-direction:column;gap:14px}.onechannel>div:first-child{display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap}
  .onechannel h3,.onechannel p{margin:0}
@@ -1699,6 +1712,7 @@ footer{padding-bottom:66px}
 <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
 <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 <symbol id="clear" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="vistaProyecto" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="trend" viewBox="0 0 24 24"><path d="M3 19h18M5 15l5-6 4 3 6-8m-5 0h5v5"/></symbol><symbol id="msg" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H8l-5 4V6q0-2 2-2Zm3 5h8m-8 4h5"/></symbol>
 </svg>
 <div class="frame" id="frame">
@@ -1723,6 +1737,7 @@ footer{padding-bottom:66px}
 </form>
 <div id="report">
 <div id="overview" class="quick"></div>
+<p id="viewHelp" hidden></p>
 <div class="briefline"><button id="opened" type="button"></button><a href="#lotes" id="stockShortcut"></a></div>
 <section id="commercial" class="surface block" tabindex="-1">
 <div class="line title"><h2>Mapa de la red comercial</h2><span class="sub" id="locationNote"></span></div>
@@ -2129,6 +2144,21 @@ async function cargarAperturasProyecto() {
   return grupos
 }
 
+async function cargarVisualizaciones(id) {
+  const {data} = await ejecutarConsulta(supabase.rpc('rpc_desarrollador_visualizaciones_proyecto_v1', {}), 'visualizaciones')
+  const fecha = valor => typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+    && Number.isInteger(dayN(valor)) && iso(dayN(valor)) === valor
+  if (data?.proyecto_id !== id || !fecha(data.alta) || !fecha(data.inicio_medicion)
+      || !Array.isArray(data.dias) || !Number.isSafeInteger(data.total)
+      || data.dias.some((g,i) => !fecha(g?.dia) || !Number.isSafeInteger(g.n) || g.n < 0
+        || !Number.isSafeInteger(g.ensayos) || g.ensayos < 0 || g.n+g.ensayos < 1
+        || g.dia < data.alta || (i && g.dia <= data.dias[i-1].dia))
+      || data.dias.reduce((n,g) => n + g.n, 0) !== data.total) {
+    throw new ErrorCarga('visualizaciones', 'resumen incompleto')
+  }
+  return data
+}
+
 // Consultas abiertas sin movimiento CRM en más de 5 días: solo la cantidad.
 async function cargarSeguimientoPendiente() {
   const { data } = await ejecutarConsulta(supabase.rpc('rpc_desarrollador_seguimiento_pendiente_v1', {}), 'seguimiento de consultas')
@@ -2180,19 +2210,20 @@ async function obtenerSnapshot() {
     .from('canales')
     .select('id, nombre, codigo, tipo, ciudad, provincia, activo, latitud, longitud, color_index', opciones)
     .in('id', ids)))
-  const [visitas, contactos, sinSeguimiento, lotesR] = await Promise.all([
+  const [visitas, contactos, sinSeguimiento, lotesR, visualizaciones] = await Promise.all([
     cargarAperturasProyecto(),
     cargarContactosAnonimos(),
     cargarSeguimientoPendiente(),
     cargarPorId('lotes', opciones => supabase
       .from('lotes')
       .select('id, numero, superficie_m2, precio_usd, tipo_lote, estado, mapa_x, mapa_y', opciones)
-      .eq('proyecto_id', proyecto.id))
+      .eq('proyecto_id', proyecto.id)),
+    cargarVisualizaciones(proyecto.id).catch(() => null)
   ])
 
   const mapas = construirMapas(refs, canales)
   const enCatalogo = crearFiltroDeCatalogo(canales, refs)
-  return { proyecto, visitas:visitas.filter(enCatalogo), contactos:contactos.filter(enCatalogo), sinSeguimiento, lotes:lotesR.filas, ...mapas }
+  return { proyecto, visualizaciones, visitas:visitas.filter(enCatalogo), contactos:contactos.filter(enCatalogo), sinSeguimiento, lotes:lotesR.filas, ...mapas }
 }
 
 const estadosLoteDesarrollador = {
@@ -2259,7 +2290,7 @@ async function cargarTodo({manual=false}={}){
     _snapshotSano=true
     _ultimaCargaOk=Date.now()
     asegurarRefreshAutomatico()
-    setSyncStatus('Actualizado '+fmtHoraActualizacion())
+    setSyncStatus(candidate.visualizaciones ? 'Actualizado '+fmtHoraActualizacion() : 'Faltan visualizaciones')
   }catch(error){
     if(generation!==_generationId)return
     if(!_snapshotSano){
@@ -2587,7 +2618,7 @@ const markNet=n=>n.kind?typeIcon(n.kind):'';
 const label=(n,one,many=one+'s')=>nfmt(n)+' '+(n===1?one:many);
 const numWord=(n,s,p)=>nfmt(n)+' '+(n===1?s:p);
 const entriesText=n=>numWord(n,'ingreso','ingresos');
-let prov=[],visits=[],contacts=[],channelIndex=new Map(),pending=0
+let prov=[],visits=[],contacts=[],channelIndex=new Map(),pending=0,views=null
 const groupName=c=>c.type
 const viaNames={manual:'Manual',qr:'QR',link:'Enlace',directo:'Directa',no_identificado:'Sin vía identificada'}
 function viaLabel(via,title){
@@ -2607,7 +2638,9 @@ function renderProject(snapshot){
   if(preset){last=today;first=periodStart(preset)}
   $('from').max=$('to').max=today
   const earliest=(date,row)=>{const day=dateAR(row.created_at);return day<date?day:date}
-  $('from').min=$('to').min=snapshot.visitas.reduce(earliest,snapshot.contactos.reduce(earliest,periodStart(182)))
+  views=snapshot.visualizaciones
+  const minDay=snapshot.visitas.reduce(earliest,snapshot.contactos.reduce(earliest,periodStart(182)))
+  $('from').min=$('to').min=views?.dias[0]?.dia < minDay ? views.dias[0].dia : minDay
   $('titulo').textContent=project.nombre
   $('ubicacion').textContent=[project.ciudad,project.provincia].filter(Boolean).join(', ')
   $('ubicacion').parentElement.hidden=!$('ubicacion').textContent
@@ -2679,6 +2712,27 @@ function sourceDays(){
   for(const d of days)d.msgs.sort((a,b)=>a.at-b.at)
   return days
 }
+function tarjetaVistas(){
+ const help=$('viewHelp')
+ let value='—',note='Sin datos',detail='No se pudieron leer las visualizaciones. Volvé a intentar con Actualizar.'
+ if(views){
+  const partial=first<=views.inicio_medicion && views.alta<=views.inicio_medicion
+  const days=views.dias.filter(g=>g.dia>=first && g.dia<=last)
+  const n=sum(days.map(g=>g.n)),tests=sum(days.map(g=>g.ensayos))
+  if(last<views.alta){
+   note='Antes del alta'
+   detail='El proyecto se dio de alta el '+short(views.alta)+' de '+views.alta.slice(0,4)+'.'
+  }else{
+   value=partial&&!n?'—':nfmt(n)
+   note=partial?'Historial parcial':'Página del proyecto'
+   detail='Cada vez que se carga la página del proyecto, incluida una recarga, se suma una vista. Recargar no suma otro ingreso.'
+   if(partial)detail+=' Desde el '+short(views.inicio_medicion)+' de '+views.inicio_medicion.slice(0,4)+' se incluyen las vistas directas y desde otras páginas del sitio. Del período anterior solo se muestran las que se pudieron confirmar para este proyecto.'
+   if(tests)detail+=' '+numWord(tests,'vista de prueba excluida','vistas de prueba excluidas')+' del total.'
+  }
+ }
+ help.textContent=detail
+ return '<button type="button" class="metric viewMetric" aria-controls="viewHelp" aria-expanded="'+(!help.hidden)+'"><span>'+symbol('vistaProyecto')+'Visualizaciones<svg class="ic chev" aria-hidden="true"><use href="#down"/></svg></span><strong>'+value+'</strong><small>'+note+'</small></button>'
+}
 function renderActivity(reset){
   current=sourceDays()
   inbox=current.flatMap(d=>d.msgs).reverse()
@@ -2701,7 +2755,9 @@ function renderActivity(reset){
   const rows=count(k);
   return makeCard(classes[k],rows.length,channelNote(k,rows),k,'commercial','source-'+k,k);
  };
- $('overview').innerHTML=card('agency')+card('point')+makeCard('Ingresos',nfmt(total),total?[nfmt(qr)+' QR',nfmt(link)+' por enlace',total>qr+link?(total-qr-link)+' otros':''].filter(Boolean).join(' · '):'Sin aperturas registradas','blue','evolucion','trend')+makeCard('Consultas',inbox.length,note,'gold','crm','msg');
+ const viewHelp=$('viewHelp')
+ $('overview').innerHTML=card('agency')+card('point')+tarjetaVistas()+makeCard('Ingresos',nfmt(total),total?[nfmt(qr)+' QR',nfmt(link)+' por enlace',total>qr+link?(total-qr-link)+' otros':''].filter(Boolean).join(' · '):'Sin aperturas registradas','blue','evolucion','trend')+makeCard('Consultas',inbox.length,note,'gold','crm','msg');
+ $('overview').querySelector('.viewMetric').after(viewHelp)
  const opened=inbox.filter(q=>q.stage<5).length;
  $('opened').disabled=!opened;
  $('opened').innerHTML=symbol('msg')+'<span><b>'+numWord(opened,'consulta abierta','consultas abiertas')+'</b> <small>de este período</small></span>'+(opened?symbol('jump'):'');
@@ -2715,6 +2771,13 @@ function renderActivity(reset){
   recentActivity()
 }
 $('overview').onclick=e=>{
+ const button=e.target.closest('.viewMetric')
+ if(button){
+  const help=$('viewHelp')
+  help.hidden=!help.hidden
+  button.setAttribute('aria-expanded',String(!help.hidden))
+  return
+ }
  const a=e.target.closest('a');if(!a)return
  if(a.hasAttribute('data-focus')){clearFilters(false);if(roster.length>1)typeFilter=a.dataset.focus;resetPage();drawRegion()}
  if(a.hash==='#crm'){stageFilter=-1;crmView()}
