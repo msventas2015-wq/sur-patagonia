@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-AR">
 <head>
   <!-- Google Analytics GA4 -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-EWLCEV4Y6Q"></script>
@@ -20,314 +20,1040 @@
   <meta property="og:title" content="Propiedad en Venta — Sur Patagonian" />
   <meta property="og:description" content="Detalle de propiedad en venta en la Patagonia Argentina. Consultá precio, características y ubicación." />
   <meta property="og:image" content="https://surpatagonian.com/og-image.jpg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/servicios/montserrat.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
   <link rel="stylesheet" href="/css/tour-inmersivo.css?v=1" />
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
   <style>
-    /* ── Protección de imágenes ── */
-    img { -webkit-user-drag: none; user-drag: none; -webkit-user-select: none; user-select: none; }
-    .carrusel-principal::after {
-      content: '';
-      position: absolute;
-      bottom: 14px;
-      right: 16px;
-      width: 130px;
-      height: 32px;
-      background: url('logohorizontal.png') right bottom / contain no-repeat;
-      pointer-events: none;
-      z-index: 3;
-      opacity: 0.72;
-      filter: drop-shadow(0 1px 4px rgba(0,0,0,0.7));
-    }
-    /* Bloquea arrastre de imagen principal */
-    .carrusel-principal img { pointer-events: none; }
-    /* Modal de galería también protegido */
-    .modal-galeria img { -webkit-user-drag: none; pointer-events: none; }
-
-    /* Tour 360° — picos hotspot + logo */
-    .tour360-wrap { position: relative; }
-    .tour360-logo {
-      position: absolute;
-      bottom: 14px;
-      right: 16px;
-      height: 28px;
-      opacity: 0.8;
-      pointer-events: none;
-      z-index: 5;
-      filter: drop-shadow(0 1px 4px rgba(0,0,0,0.6));
-    }
-    .pnlm-hotspot.pnlm-scene,
-    .pnlm-hotspot.pnlm-info {
-      background: url('assets/PICOS.png') center/contain no-repeat !important;
-      background-color: transparent !important;
-      border: none !important;
-      border-radius: 0 !important;
-      width: 44px !important;
-      height: 44px !important;
-      box-shadow: none !important;
-      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
-      transition: transform 0.15s, filter 0.15s;
-    }
-    .pnlm-hotspot.pnlm-scene:hover,
-    .pnlm-hotspot.pnlm-info:hover {
-      filter: drop-shadow(0 2px 10px rgba(201,168,76,0.9));
-      transform: scale(1.15);
-    }
-  </style>
-  <style>
-    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
-      --bg:    #f2f0ed;
-      --blanco:#ffffff;
-      --negro: #1a1714;
-      --negro2:#2e2b28;
-      --gris:  #6a6560;
-      --gris2: #9a9590;
-      --borde: #dedad5;
-      --gold:  #c9a84c;
-      --gold2: #e8c97a;
-      --oscuro:#111010;
+      --bg: #080808; --surface: #111111; --surface2: #181818;
+      --text: #f0ede8; --muted: #777; --stroke: #2a2a2e;
+      --gold: #c9a84c; --gold-light: #e8c97a;
     }
-    html { scroll-behavior:smooth; font-size:16px; }
-    body { background:var(--bg); color:var(--negro); font-family:'Montserrat',sans-serif; font-weight:300; overflow-x:hidden; cursor:none; }
-    img { display:block; max-width:100%; }
-    a { text-decoration:none; color:inherit; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    body { background: var(--bg); color: var(--text); font-family: 'Montserrat', sans-serif; font-weight: 300; overflow-x: hidden; }
+    img { display: block; max-width: 100%; }
+    a { text-decoration: none; color: inherit; }
 
-    /* CURSOR */
-    #cur { position:fixed; z-index:9999; pointer-events:none; width:7px; height:7px; border-radius:50%; background:var(--gold); transform:translate(-50%,-50%); transition:width .3s,height .3s,background .3s,border .3s; will-change:transform; }
-    #cur.big { width:38px; height:38px; background:transparent; border:1px solid rgba(201,168,76,0.6); }
-    a,button,[onclick],select,input,label,textarea { cursor:none; }
 
-    /* NAV */
-    #nav { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:1rem 3rem; background:rgba(242,240,237,0); transition:background .4s,box-shadow .4s; }
-    #nav.scrolled { background:rgba(242,240,237,0.97); backdrop-filter:blur(20px); box-shadow:0 1px 0 var(--borde); }
-    .nav-logo img { height:33px; display:block; transition:filter .4s; }
-    #nav:not(.scrolled) .nav-logo img { filter:invert(1); }
-    #nav:not(.scrolled) .nav-link { color:rgba(255,255,255,0.75); }
-    #nav:not(.scrolled) .nav-link:hover, #nav:not(.scrolled) .nav-link.active { color:#fff; }
-    #nav:not(.scrolled) .nav-sep { background:rgba(255,255,255,0.3); }
-    #nav:not(.scrolled) .nav-cta { background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); }
-    .nav-links { display:flex; align-items:center; gap:.2rem; }
-    .nav-link { font-size:.68rem; font-weight:500; letter-spacing:.1em; text-transform:uppercase; color:rgba(26,23,20,.55); padding:.5rem 1rem; transition:color .2s; }
-    .nav-link:hover,.nav-link.active { color:var(--negro); }
-    .nav-sep { width:1px; height:14px; background:var(--borde); margin:0 .5rem; }
-    .nav-cta { font-size:.65rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--bg); background:var(--negro); padding:.55rem 1.4rem; margin-left:.5rem; transition:background .2s; }
-    .nav-cta:hover { background:var(--negro2); }
-    .nav-burger { display:none; flex-direction:column; gap:5px; background:none; border:none; cursor:pointer; padding:4px; }
-    .nav-close { display:none; }
-    .nav-burger span { display:block; width:22px; height:1px; background:var(--negro); transition:all .3s; }
+
+/* ── NAV ── */
+    #nav { position: fixed; top: 0; left: 0; right: 0; z-index: 1001; display: flex; align-items: center; justify-content: space-between; padding: 0.93rem 3rem; background: rgba(8,8,8,0.6) !important; opacity: 1; pointer-events: auto; transition: opacity 0.5s ease, background 0.5s ease, box-shadow 0.5s ease; }
+    #nav.scrolled { background: rgba(8,8,8,0.95) !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 1px 0 rgba(255,255,255,0.04); }
+    .nav-logo { display: flex; align-items: center; }
+    .nav-logo img { height: 35px; display: block; }
+    .nav-links { display: flex; align-items: center; gap: 0.2rem; }
+    .nav-link { font-size: 0.68rem; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(240,237,232,0.55); padding: 0.5rem 1rem; transition: color 0.2s; }
+    .nav-link:hover, .nav-link.active { color: var(--text); }
+    .nav-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.1); margin: 0 0.5rem; }
+    .nav-cta { font-size: 0.65rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bg); background: var(--gold); padding: 0.55rem 1.4rem; margin-left: 0.5rem; transition: background 0.2s; }
+    .nav-cta:hover { background: var(--gold-light); }
+    .nav-burger { display: none; flex-direction: column; gap: 5px; background: none; border: none; cursor: pointer; padding: 4px; }
+    .nav-burger span { display: block; width: 22px; height: 1px; background: var(--text); transition: all 0.3s; }
     .nav-burger.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
     .nav-burger.open span:nth-child(2) { opacity: 0; }
     .nav-burger.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+    .nav-close { display: none; }
     .nav-mob-header-logo { display: none; }
-    @media(max-width:768px){
-      #nav{padding:1rem 1.5rem;}
-      .nav-links { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; height:100dvh; background:rgba(242,240,237,0.98); flex-direction:column; align-items:center; justify-content:flex-start; padding-top:12vh; padding-top:12dvh; gap:1.5rem; z-index:999; text-align:center; }
-      .nav-links.open{display:flex;}
-      .nav-links.open .nav-link { font-size: 1.1rem; letter-spacing: 0.18em; color: rgba(26,23,20,0.75) !important; }
-      .nav-links.open .nav-link:hover { color: rgba(26,23,20,1) !important; }
-      .nav-links.open .nav-cta { color: rgba(26,23,20,0.85) !important; background: transparent !important; border: 1px solid rgba(26,23,20,0.35) !important; font-size: 0.75rem; padding: 0.9rem 3rem; margin-top: 0.5rem; }
-      .nav-burger{display:flex;z-index:1000;}
-      .nav-sep{display:none;}
-      .nav-close { display: block; position: absolute; top: 1.2rem; right: 1.5rem; background: none; border: none; color: rgba(26,23,20,0.7); font-size: 1.4rem; cursor: pointer; padding: 0.5rem; line-height: 1; z-index: 1000; }
-      .nav-mob-header-logo { display: block; width: 108px; height: auto; margin-bottom: 0.5rem; opacity: 0.82; filter: invert(1); }
+    @media (max-width: 768px) {
+      #nav { padding: 1rem 1.5rem; }
+      .nav-links { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; background: rgba(8,8,8,0.97); flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 12vh; padding-top: 12dvh; gap: 1.5rem; z-index: 999; text-align: center; }
+      .nav-links.open { display: flex; }
+      .nav-link { font-size: 1.1rem; letter-spacing: 0.18em; color: var(--text) !important; display: flex; align-items: center; justify-content: center; }
+      .nav-sep { display: none; }
+      .nav-cta { margin-top: 1rem; padding: 0.9rem 3rem; font-size: 0.75rem; }
+      .nav-burger { display: flex; z-index: 1000; }
+      .nav-close { display: block; position: absolute; top: 1.2rem; right: 1.5rem; background: none; border: none; color: var(--text); font-size: 1.4rem; cursor: pointer; padding: 0.5rem; line-height: 1; z-index: 1000; }
+      .nav-mob-header-logo { display: block; width: 108px; height: auto; margin-bottom: 0.5rem; opacity: 0.82; }
     }
+    .btn-submit { width: 100%; margin-top: 0.5rem; background: var(--gold); color: var(--bg); padding: 0.95rem; font-family: 'Montserrat', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; border: none; cursor: pointer; transition: all 0.3s; }
+    .btn-submit:hover { background: var(--gold-light); }
+/* ── FOOTER ── */
+    footer { background: var(--bg); border-top: 1px solid var(--stroke); padding: 3rem 0 2rem; overflow: hidden; }
+[hidden]{display:none!important}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--gold-light);outline-offset:4px}
+a[href],select,button{cursor:pointer}
+input,textarea{cursor:text}
+html{scroll-behavior:smooth}
+#bcAlerta:not(:empty),#alertaContacto:not(:empty){font-size:14px;color:var(--gold-light);line-height:1.55;letter-spacing:normal;padding:12px 0}
+#bcPanel,#bcFondo{visibility:hidden}
+.bc-abierto #bcPanel,.bc-abierto #bcFondo{visibility:visible}
+.bc-abierto #bcPanel{overflow-y:auto}
+#bcPanel :is(input,textarea){cursor:text}
+#bcPanel #bcCerrar{cursor:pointer}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
-    /* SPINNER */
-    #estadoCargando { padding:12rem 0; text-align:center; }
-    .spinner-claro { width:32px; height:32px; border:2px solid var(--borde); border-top-color:var(--gold); border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 1rem; }
-    @keyframes spin { to{transform:rotate(360deg);} }
+.ig-h2{font-family:'Montserrat',sans-serif;font-size:clamp(2rem,3.8vw,3.2rem);font-weight:200;line-height:1.05;letter-spacing:-.01em;color:rgba(240,237,232,.9);margin:0}
+.ig-h2 b{font-weight:700}
+    .ig-cgrid{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:10%;align-items:center}
+.ig-about{margin:2rem 0 1.5rem;max-width:45ch;font-size:1.05rem;line-height:1.8;color:var(--text)}
+.ig-d{display:flex;align-items:center;gap:12px;min-height:44px;font-size:1rem;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
+.ig-d i{display:inline-flex;flex:none;width:19px;height:19px;color:var(--gold)}
+.ig-d i svg{width:100%;height:100%}
+.ig-d a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none}
+.ig-form{display:grid;gap:20px}
+.ig-form label{display:block;font-size:12px;font-weight:500;line-height:1.5;letter-spacing:.13em;text-transform:uppercase;color:var(--text)}
+.ig-form small{font-size:13px;color:var(--muted);letter-spacing:normal;font-weight:400;text-transform:none}
+.ig-form input,.ig-form textarea,.ig-form select{display:block;width:100%;margin-top:8px;padding:12px 16px;background-color:rgba(21,25,30,.8);border:1px solid #7c8085;border-radius:0;color:var(--text);font-family:'Montserrat',sans-serif;font-size:16px!important;font-weight:400;line-height:1.4;letter-spacing:normal;text-transform:none;resize:vertical;outline:0}
+.ig-form select{-webkit-appearance:none;appearance:none;padding-right:44px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0ede8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:20px}
+.ig-form select option{background:#15191e;color:#f0ede8}
+.ig-form input::placeholder,.ig-form textarea::placeholder{color:#b4bac0;font-weight:300}
+.ig-form input:focus-visible,.ig-form textarea:focus-visible,.ig-form select:focus-visible{outline:2px solid var(--gold-light);outline-offset:3px}
+.ig-form .btn-submit{margin-top:0;min-height:50px;font-size:12px;font-weight:600;letter-spacing:.13em}
+@media(max-width:900px){.ig-cgrid{grid-template-columns:1fr;gap:2.5rem}.ig-about{font-size:1rem;margin:1.5rem 0 1rem}.ig-d{font-size:.92rem}}
+/* pie */
+footer.ig-foot{padding:4rem 5rem 2.4rem;background:var(--bg);border-top:1px solid var(--stroke);font-size:15px;letter-spacing:0}
+.ig-ftop{display:grid;grid-template-columns:1.14fr .95fr 1fr;gap:4rem;padding-bottom:2.5rem;border-bottom:1px solid var(--stroke)}
+.ig-brand img{display:block;width:320px;max-width:100%;height:auto;opacity:.94}
+.ig-brand p{max-width:40ch;margin-top:1.5rem;font-size:14px;line-height:1.8;color:var(--muted)}
+.ig-mini{display:block;margin:0 0 12px;font-size:12px;font-weight:600;line-height:1.5;letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
+.ig-navsite{display:grid;grid-template-columns:auto 1fr;grid-auto-flow:column;grid-template-rows:repeat(3,auto);column-gap:2rem}
+.ig-navsite a{display:flex;align-items:center;min-height:44px;color:#e7e5e0;font-weight:400;text-decoration:none}
+.ig-navsite a:hover{text-decoration:underline;text-underline-offset:4px}
+.ig-foot .ig-d{font-size:14px}
+.ig-legal{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-top:2rem;font-size:14px;color:#d8d9db}
+.ig-legal p{margin:0}
+.ig-legal strong{font-weight:500;color:var(--text)}
+.ig-legal strong::after{content:' · ';color:var(--gold);margin:0 6px}
+.ig-notice{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.ig-sign{display:flex;align-items:center;flex-wrap:wrap;gap:12px 32px;margin-top:2rem;padding-bottom:3.5rem;font-size:13px;color:#bfc3c8}
+.ig-sign span:last-child{margin-left:auto;color:var(--gold)}
+@media(max-width:900px){footer.ig-foot{padding:3rem 1.5rem 2rem;font-size:14px}.ig-ftop{grid-template-columns:1fr;gap:2rem;padding-bottom:2rem}.ig-brand img{width:280px}.ig-navsite{grid-template-columns:1fr 1fr;column-gap:1rem}.ig-legal{display:block;margin-top:1.5rem;line-height:1.75}.ig-legal p+p{margin-top:4px}.ig-legal strong::after{content:none}.ig-legal span{display:block}.ig-notice{margin-top:1rem}.ig-sign{display:grid;gap:6px;margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--stroke)}.ig-sign span:last-child{margin:6px 0 0}}
+:root{--edge:clamp(24px,5.556vw,80px);--navH:74px;--warm:#f0ede8;--dim:#c2bfb9;--amber:#ffb34f;--hair:rgba(240,237,232,.16)}
+body{color:var(--warm);font-kerning:normal;-webkit-font-smoothing:antialiased}
+h1,h2{font-family:Montserrat,sans-serif}
+.ig-cgrid,.ig-ftop{min-width:0}
+#nav{min-height:var(--navH);padding:0 clamp(28px,5.22vw,100px);border-bottom:1px solid rgba(255,255,255,.04)}
+#nav .nav-logo{min-height:44px;max-width:37%}
+#nav .nav-logo img{height:auto;width:304px}
+#nav .nav-link{min-height:44px;display:inline-flex;align-items:center;color:var(--text);font-size:.75rem;letter-spacing:.10em}
+#nav .nav-link:is(:hover,.active){color:var(--gold-light)!important}
+#nav .nav-cta{font-size:.75rem;position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:32px}
+#nav .nav-cta::after{content:"";position:absolute;inset:-6px 0}
+#nav .nav-close{display:none}
+#nav .nav-burger{width:44px;height:44px;align-items:center;justify-content:center}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid transparent;min-height:44px;font:600 .78rem/1.2 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.06em;text-align:center;padding:12px 24px;border-radius:60px;color:var(--bg);background:var(--gold);transition:background .2s,border-color .2s,color .2s}
+.action:hover,.action:focus-visible{background:var(--gold-light)}
+.action.alternate{background:transparent;border-color:rgba(240,237,232,.66);color:var(--warm)}
+.action.alternate:hover,.action.alternate:focus-visible{background:var(--warm);border-color:var(--warm);color:var(--bg)}
+.action span{font-size:1.04rem;line-height:.8;font-weight:500}
+#contacto{padding:6rem var(--edge);border-top:0}
+#contacto .ig-cgrid{max-width:1280px;margin:auto;align-items:center;gap:8%}
+.ig-form,.ig-form label,.ig-cgrid>div,.ig-ftop>div{min-width:0}
+.ig-about{color:rgba(240,237,232,.85);text-wrap:pretty}
+.ig-form{grid-template-columns:minmax(0,1fr);gap:18px}
+.ig-form select{background-position:right 18px center;background-size:17px;min-height:48px;overflow:hidden;text-overflow:ellipsis}
+.ig-form textarea{resize:vertical;min-height:102px}
+.ig-form small,.ig-notice,.ig-brand p{color:#bbbcbf}
+.ig-form [aria-invalid=true]{border-color:#ffc09d}
+.ig-form .issue{display:block;font-weight:400;letter-spacing:0;font-size:14px;line-height:1.45;color:#ffcbac;text-transform:none;padding-top:7px}
+.ig-form :is(input,select,textarea){scroll-margin-block:110px 38px}
+.ig-form .btn-submit{background:var(--gold)}
+.ig-form .btn-submit:hover{background:var(--gold-light)}
+#alertaContacto:empty{display:none}
+footer.ig-foot{padding:4rem var(--edge) 2rem}
+.ig-foot>*{max-width:1280px;margin-inline:auto}
+.ig-sign{padding-bottom:1rem}
+.ig-ftop{grid-template-columns:minmax(0,1.2fr) minmax(230px,1fr) minmax(250px,1fr);gap:clamp(24px,4vw,64px)}
+.ig-d{overflow-wrap:break-word}
+html{scroll-padding-block:calc(var(--navH) + 18px) 88px}
+#bcPanel {max-height:calc(100dvh - 36px);overscroll-behavior:contain}
+#bcPanel input,#bcPanel textarea{font-size:16px}
+#bcPanel .bc-cerrar{min-width:44px;min-height:44px}
+@media (max-width:1200px){
+ #nav{padding-inline:var(--edge)}
+ #nav .nav-link{padding-inline:.68rem}
+ .nav-logo img{max-width:260px}
+}
+@media (max-width:1090px){
+ :root{--edge:clamp(24px,5vw,52px)}
+ #nav .nav-link{padding-inline:.52rem}
+ #nav .nav-cta{padding-inline:14px}
+ .ig-ftop{gap:20px}
+ .ig-navsite{column-gap:14px}
+ #contacto .ig-cgrid{gap:5%}
+ .ig-foot .ig-d{font-size:13px;gap:8px}
+}
+@media (max-width:900px){
+ :root{--navH:66px}
+ #nav .nav-logo{max-width:calc(100% - 54px)}
+ #nav .nav-logo img{width:min(260px,61vw);height:auto}
+ #nav .nav-links{display:none;position:fixed;inset:0;width:100%;height:100vh;height:100dvh;overflow-y:auto;background:rgba(8,8,8,.985);flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(66px,12svh,116px) 24px 56px;gap:10px;z-index:1000;overscroll-behavior:contain}
+ #nav .nav-links.open{display:flex}
+ #nav .nav-link{font-size:1rem;font-weight:400;letter-spacing:.16em;padding:14px 20px;min-height:48px}
+ #nav .nav-links>*{flex:none}
+ #nav .nav-cta{height:44px;padding:0 2rem;margin:18px 0 0}
+ #nav .nav-sep{display:none}
+ #nav .nav-mob-header-logo{display:block;width:88px;height:auto;margin-bottom:1rem}
+ #nav .nav-burger{display:flex;z-index:1001;margin-right:-10px}
+ #nav:has(.open){backdrop-filter:none;-webkit-backdrop-filter:none}
+ .bc-abierto #bcPanel,.bc-abierto #bcFondo{z-index:1010}
+ #contacto{padding-inline:var(--edge)!important}
+ .ig-ftop{grid-template-columns:minmax(0,1fr);gap:30px}
+ #contacto .ig-cgrid{gap:32px}
+ #contacto{padding-block:72px}
+ .ig-d{font-size:.92rem}
+ .ig-foot .ig-d{font-size:14px;gap:10px}
+ #contacto .ig-about{max-width:48ch}
+}
+@media(max-width:640px){
+ :root{--edge:24px}
+ #contacto .ig-about{font-size:1rem;line-height:1.7}
+ #contacto{padding-block:64px}
+ .ig-form{gap:16px}
+ .ig-form select{padding-left:12px;padding-right:42px}
+ .ig-ftop{gap:24px}
+ footer.ig-foot{padding-block:44px 22px}
+ .ig-sign{padding-bottom:.25rem}
+}
+@media(max-width:368px){
+ :root{--edge:18px}
+ .ig-h2{font-size:1.86rem}
+ .ig-form select{font-size:16px!important}
+ .ig-navsite{font-size:13px;column-gap:6px}
+ .ig-d,.ig-foot .ig-d{font-size:13px}
+ .ig-mini{letter-spacing:.12em}
+}
+@media(max-width:368px){.ig-form select{padding-left:9px;padding-right:40px}}
+@media(min-width:901px){.bc-abierto #bcPanel{bottom:32px;max-height:calc(100dvh - 136px)}}
+#bcPanel .bc-nota{color:var(--dim)}
+#bcPanel,#bcFondo{z-index:1010}
+#bcPanel{z-index:1011}
+.card-badge {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 
-    /* ══════════════════════════════════════
-       CARRUSEL COMPARTIDO
-    ══════════════════════════════════════ */
-    .carrusel-wrap { background:var(--oscuro); }
-    .carrusel-principal { position:relative; height:520px; overflow:hidden; background:var(--oscuro); display:flex; align-items:center; justify-content:center; }
-    .carrusel-principal img { max-width:100%; max-height:100%; width:100%; height:100%; object-fit:contain; display:block; }
-    .carrusel-btn { position:absolute; top:50%; transform:translateY(-50%); background:rgba(0,0,0,.45); border:none; color:#fff; width:44px; height:44px; font-size:1.4rem; display:flex; align-items:center; justify-content:center; transition:background .2s; z-index:2; }
-    .carrusel-btn:hover { background:rgba(201,168,76,.5); }
-    .carrusel-prev { left:1rem; }
-    .carrusel-next { right:1rem; }
-    .carrusel-contador { position:absolute; bottom:1rem; right:1rem; background:rgba(0,0,0,.55); backdrop-filter:blur(8px); color:#fff; font-size:.7rem; letter-spacing:.1em; padding:.3rem .75rem; border-radius:2rem; }
-    .carrusel-miniaturas { display:flex; gap:3px; background:var(--oscuro); overflow-x:auto; padding:3px 0 0; }
-    .carrusel-miniatura { width:90px; height:60px; flex-shrink:0; overflow:hidden; cursor:pointer; opacity:.55; transition:opacity .2s; }
-    .carrusel-miniatura.activa,.carrusel-miniatura:hover { opacity:1; }
-    .carrusel-miniatura img { width:100%; height:100%; object-fit:cover; }
-    @media(max-width:768px){ .carrusel-principal{height:280px;} }
+.badge-venta { background: var(--gold); color: var(--bg); }
+.badge-alquiler { background: var(--bg); color: var(--gold); border: 1px solid var(--gold); }
+.card-propiedad{position:relative;display:flex;flex-direction:column;min-width:0;container:placa / inline-size;background:#0f0f10}
+.card-propiedad:hover{transform:none;box-shadow:none;border-color:rgba(232,201,122,.5)}
+.card-propiedad:has(a:focus-visible) a{outline:none}
+.card-imagen{flex:none}
+.card-badge,.badge-destacada{line-height:1.7}
+.badge-destacada{font-size:.69rem;line-height:1.64}
+.badge-alquiler_temporario{background:var(--bg);color:var(--gold);border:1px solid var(--gold)}
+.card-cuerpo{display:flex;flex:1;flex-direction:column;padding:1.3rem 1.5rem 1.45rem;min-width:0}
+/* Tipo e importe comparten escala y línea de base. La moneda queda con la cifra. */
+.card-cabecera{
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .625rem;margin-bottom:13px;
+ font:600 clamp(.85rem,5.46cqi,1.5rem)/1.2 Montserrat,sans-serif;
+ letter-spacing:-.01em;color:var(--gold-light);overflow-wrap:normal
+}
+.card-tipo{text-transform:uppercase;color:var(--text)}
+.card-precio{flex:1 1 0;min-width:min-content;text-align:right;font-variant-numeric:tabular-nums}
+.card-importe{white-space:nowrap}
+.card-precio small{display:block;font-size:.83rem;font-weight:400;line-height:1.2rem;letter-spacing:0;color:var(--text);white-space:nowrap}
+/* En grillas mixtas, «por mes» no debe desalinear los títulos de las fichas vecinas. */
+@media(min-width:631px){
+ #cards:has(.card-precio small) .card-cabecera{min-height:calc(1.2em + 1.2rem);margin-bottom:.5rem}
+}
+@container placa (max-width:300px){
+ .card-cabecera{column-gap:.5rem;letter-spacing:-.028em}
+}
+.card-titulo{font-size:1rem;line-height:1.4;font-weight:500;letter-spacing:.017em;margin:0;color:var(--text);overflow-wrap:anywhere;text-transform:uppercase;text-wrap:pretty}
+.card-titulo a{color:inherit;text-decoration:none}
+.card-titulo a::after{content:'';position:absolute;inset:0;z-index:2}
+.card-ubicacion{font:400 .79rem/1.45 Montserrat,sans-serif;display:flex;align-items:center;gap:1px .85rem;margin:4px 0 12px;min-height:36px;justify-content:space-between;color:#d6d4d0}
+.direccion{display:flex;align-items:flex-start;gap:6px;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.direccion svg{flex:none;display:block;color:var(--text)}
+.card-ver-mapa{color:var(--text);position:relative;z-index:3;flex:none;display:inline-flex;min-height:44px;align-items:center;white-space:nowrap;margin-block:-4px;font:500 .775rem/1.3 Montserrat,sans-serif;text-decoration:underline;text-decoration-color:#ffffff66;text-underline-offset:4px}
+.card-ver-mapa:hover{text-decoration:underline;text-decoration-color:currentColor}
 
-    /* ══════════════════════════════════════
-       TEMPLATE ESTÁNDAR
-    ══════════════════════════════════════ */
-    .e-wrap { max-width:1200px; margin:0 auto; padding:3rem 2rem; display:grid; grid-template-columns:1fr 340px; gap:3.5rem; align-items:start; }
-    @media(max-width:900px){ .e-wrap{grid-template-columns:1fr; padding:2rem 1.5rem;} .e-sidebar{position:static!important;} }
+:root{color-scheme:dark;--t:rgba(240,237,232,.83);--line:rgba(240,237,232,.16);--g:clamp(28px,4.2vw,72px)}
+body{background:#080808;color:#f0ede8;text-rendering:optimizeLegibility}
+#nav{background:rgba(8,8,8,.96)!important}
+#cur{display:none}
+button,textarea,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;touch-action:manipulation}
+button,a{touch-action:manipulation}
+:focus-visible{outline:2px solid var(--gold-light);outline-offset:3px}
+main{padding-top:var(--navH)}
+.sheet{width:min(100% - var(--edge) * 2,1280px);margin-inline:auto;position:relative}
+h1,h2,h3{font-weight:300;line-height:1.09;letter-spacing:-.015em;text-wrap:pretty}
+h1 b,h2 b{font-weight:700}
+h1{font-size:clamp(2rem,3.8vw,3.2rem);font-weight:200;letter-spacing:-.01em;line-height:1.05;overflow-wrap:anywhere}
+h2{font-size:clamp(1.95rem,3.5vw,3rem);font-weight:200;line-height:1.09}
+h3{font-size:1.4rem;font-weight:500;line-height:1.3}
+.headline{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:36px;align-items:baseline;padding:clamp(30px,4.2vh,56px) 0 20px}
+.headline h1{max-width:20em}
+.money{display:flex;align-items:baseline;gap:10px;text-align:right;justify-content:flex-end;font-size:clamp(1.75rem,2.74vw,2.6rem);font-weight:600;letter-spacing:-.028em;color:var(--gold);line-height:1.12;font-variant-numeric:tabular-nums;white-space:nowrap}
+.money small{font-size:clamp(.88rem,1.12vw,1.05rem);line-height:1.3;font-weight:400;letter-spacing:0;color:#f0ede8}
+.location,.util,.textBtn,.photoTag,.contactName,.flex{display:flex;align-items:center}
+.location,.util{align-self:center;min-height:44px;margin-top:6px;gap:16px}
+.location{font-size:clamp(.88rem,1.1vw,1rem);line-height:1.5;color:var(--t);font-weight:400;gap:16px;flex-wrap:wrap;row-gap:0}
+.location>span{display:inline-flex;align-items:center;gap:7px}
+.location svg{width:18px;height:18px;color:var(--text);flex-shrink:0}
+.locate{font:500 .84rem/1.3 Montserrat,sans-serif;min-height:44px;color:var(--text);text-decoration:underline;text-decoration-color:#f0ede87d;text-underline-offset:5px;white-space:nowrap}
+.locate:hover{text-decoration-color:var(--text)}
+.util{justify-content:end;gap:24px}
+.textBtn{min-height:44px;justify-content:center;gap:9px;font:500 .84rem/1.3 Montserrat,sans-serif;color:var(--text)}
+.textBtn:hover,.textBtn:focus-visible,.locate:hover{color:var(--gold-light)}
+.textBtn svg{height:18px;width:18px;flex:none}
+.fotos{display:grid;grid-template-columns:2.04fr 1fr;grid-template-rows:1fr 1fr;gap:6px;height:clamp(358px,min(36vw,56svh),560px);isolation:isolate}
+.tile{position:relative;overflow:hidden;min-height:0;min-width:0;background:#151515}
+.tile>button,.tile .photo{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tile>button{overflow:hidden;cursor:zoom-in}
+.tile .photo{object-fit:cover;transition:transform .5s ease}
+.tile>button:focus-visible{outline-offset:-4px;z-index:2}
+.tile>button[data-section]{cursor:pointer}
+.tile>button:hover .photo{transform:scale(1.023)}
+.tile.lead{grid-row:1/3}
+.fotos.one{grid-template-columns:1fr}
+.fotos.two .tile:nth-child(2){grid-row:1/3}
+.fotos.two .tile:nth-child(3),.fotos.one .tile:not(:first-child){display:none}
+.card-badge{z-index:2;pointer-events:none;line-height:1.7}
+.sign{position:absolute;right:20px;bottom:18px;width:134px;opacity:.82;filter:drop-shadow(0 2px 3px #000c);pointer-events:none}
+.tile>button:has(.photoTag)::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#0006)}
+.photoTag{position:absolute;z-index:1;bottom:20px;left:20px;gap:10px;padding:0 20px;min-height:44px;background:rgba(8,8,8,.76);color:var(--text);font:600 .78rem/1.2 Montserrat,sans-serif;letter-spacing:.04em;border:1px solid #f0ede8bb;border-radius:100px;backdrop-filter:blur(8px);transition:background .18s}
+.photoTag svg{flex:none}
+.tile>button:hover .photoTag{background:#080808}
+.photoTag.primary{color:#080808;background:var(--gold);border:1px solid transparent;text-transform:uppercase;letter-spacing:.06em}
+.tile>button:hover .primary{background:var(--gold-light)}
+.tile>button.round{width:44px;height:44px;top:50%;transform:translateY(-50%);background:rgba(8,8,8,.55);border-radius:50%;border:1px solid #fff7;color:#fff;display:grid;place-items:center;cursor:pointer}
+.tile .round:hover{background:#080808dd}
+.tile>.prev{left:18px;right:auto}.tile>.next{right:18px;left:auto}
+.tile>.round:focus-visible{outline-offset:3px}
+.count{position:absolute;bottom:18px;left:20px;color:#fff;background:#090909a8;padding:5px 11px;font:500 .76rem/1.4 Montserrat,sans-serif;border-radius:20px;pointer-events:none;font-variant-numeric:tabular-nums}
+.mobileActions{display:none}
+.keydata{display:flex;align-items:stretch;justify-content:space-evenly;flex-wrap:wrap;gap:0;padding:clamp(23px,2.4vw,38px) 0;border-bottom:1px solid var(--line)}
+.fact{flex:1 1 auto;padding:0 15px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px}
+.fact+.fact{border-left:1px solid var(--line)}
+.fact dd{display:flex;align-items:center;gap:11px;font-size:clamp(1.35rem,2vw,1.85rem);line-height:1.2;font-weight:400;letter-spacing:-.018em;font-variant-numeric:tabular-nums;order:-1}
+.fact svg{opacity:.85}
+.fact dt{font-size:.75rem;text-transform:uppercase;font-weight:500;color:var(--dim);letter-spacing:.12em;line-height:1.45}
+.fact dd.long{font-size:clamp(1rem,1.4vw,1.36rem);min-height:clamp(26px,2.4vw,35px)}
+.finance{display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:var(--g);padding:2.25rem 0;border-bottom:1px solid var(--line)}
+.finance h3{font-weight:300;font-size:clamp(1.5rem,2.1vw,2rem)}
+.finance dl div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;padding:12px 0;border-bottom:1px solid var(--line);line-height:1.5;font-weight:400;font-size:.94rem}
+.finance dl div:first-child{padding-top:0}
+.finance dl div:last-child{border-bottom:0;padding-bottom:0}
+.finance dd{font-weight:600}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.94fr);align-items:start;gap:clamp(44px,6vw,108px);padding-block:clamp(60px,6.3vw,104px)}
+.pair.solo{display:block;max-width:800px;margin-right:auto}
+.pair h2{font-size:clamp(1.98rem,3.05vw,2.85rem);margin-bottom:30px}
+.copy{color:var(--t);font:300 1.04rem/1.78 Montserrat,sans-serif;overflow-wrap:anywhere}
+.copy p{white-space:pre-line;line-height:inherit}
+.copy p+p{margin-top:1em}
+.copy p strong{font-weight:600;color:var(--text)}
+.copy .listline{display:block;position:relative;padding-left:18px;line-height:1.6;margin:5px 0}
+.copy .listline:before{content:"";width:5px;height:5px;border-radius:50%;position:absolute;left:0;top:.65em;background:currentColor}
+.copy .nowrap{white-space:nowrap}
+.ref{font-size:.82rem;font-weight:400;color:#b5b1ab;margin-top:24px;line-height:1.65}
+.amen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px;list-style:none;color:var(--text);padding:0}
+.amen li{display:flex;align-items:center;gap:13px;min-height:27px;font-weight:400;font-size:.93rem;line-height:1.5}
+.amen svg{fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px;flex:none;opacity:.85}
+.fold{margin-top:26px;display:inline-flex;align-items:center;gap:14px;min-height:44px;font:500 .9rem/1.4 Montserrat,sans-serif;color:var(--gold-light)}
+.fold[aria-expanded=true] svg{transform:rotate(180deg)}
+.fold:hover{text-decoration:underline;text-underline-offset:5px}
+.band{padding-block:clamp(52px,5.5vw,88px);background:#111}
+.mediahead{display:flex;justify-content:space-between;gap:25px;align-items:center;flex-wrap:wrap;margin-bottom:32px}
+.segments{display:inline-flex;gap:9px}
+.segments button[aria-pressed=true]{background:var(--text);color:#080808;border-color:var(--text);font-weight:600}
+#medios .sh,#locationBlock .sh{display:none}
+#medios .tour360-wrap,.video-wrap{position:relative;background:#0a0a0a}
+#medios [id$="Viewer"]{height:clamp(380px,min(54vw,68svh),720px)!important}
+#medios .tour-ambiente{font:500 .82rem/1.4 Montserrat,sans-serif;padding:7px 12px;left:16px;bottom:16px}
+#medios .tour360-logo{position:absolute;pointer-events:none;right:18px;bottom:22px;width:145px;height:auto;z-index:5;filter:drop-shadow(0 1px 3px #0008)}
+#medios [id$="Bloque"],#locationBlock [id$="Bloque"]{margin-bottom:0!important}
+#medios [id$="Bloque"]>div:first-child,#locationBlock [id$="Bloque"]>div:first-child{display:none}
+#medios .tour-paseo .rm-pan-tools{top:16px;left:16px;gap:6px}
+#medios .tour-ampliar,#medios .tour-paseo .rm-pan-tools button:is(:nth-child(3),:nth-child(4)){width:44px;height:44px;color:white;display:grid;place-items:center;border-radius:50%;font:400 22px/1 Montserrat,sans-serif}
+#medios .tour-ampliar{top:116px;left:16px}
+#medios .pnlm-controls-container{top:12px;left:12px}
+#medios .pnlm-zoom-controls,#medios .pnlm-fullscreen-toggle-button{width:44px}
+#medios .pnlm-zoom-in,#medios .pnlm-zoom-out,#medios .pnlm-fullscreen-toggle-button{height:44px;width:44px;display:grid;place-items:center;border-radius:50%;background:#161616bf!important;color:white;border:1px solid #fff6;font:400 22px/1 Montserrat,sans-serif;cursor:pointer}
+#medios .pnlm-controls{background:none;border:none}
+#medios .pnlm-zoom-controls{height:94px;display:grid;gap:6px}
+#medios .pnlm-zoom-in:before{content:'+'}
+#medios .pnlm-zoom-out:before{content:'−'}
+#medios .pnlm-fullscreen-toggle-button{margin-top:6px}
+#medios .pnlm-fullscreen-toggle-button:before{content:'⛶'}
+#medios .tour-punto{background-image:url('assets/PICOS.png')}
+#medios .tour-punto span{font-family:Montserrat,sans-serif}
+#medios .tour-ampliado{z-index:5000}
+#medios .tour360-wrap:fullscreen{height:100svh}
+#medios .tour360-wrap>.pnlm-container:fullscreen{height:100%!important}
+#medios .video-wrap{aspect-ratio:16/9;cursor:pointer}
+#medios .video-wrap iframe,#medios .video-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.video-play-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:74px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--gold)}
+.video-play-btn svg{width:28px}
+.videoLink{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;text-decoration:underline;min-height:44px;text-underline-offset:5px}
+#medios section+section{margin-top:3rem}
+#ubicacion{display:grid;grid-template-columns:1fr minmax(0,1.65fr);gap:var(--g);align-items:center;padding-block:clamp(54px,6vw,100px)}
+#ubicacion h2{margin-bottom:24px}
+#ubicacion .location{margin-bottom:22px;min-height:0}
+#locationBlock .prop-mapa{width:100%;height:clamp(330px,30vw,435px);position:relative;background:#262728;isolation:isolate}
+#locationBlock #mapaPropiedad,#locationBlock #mapaPropiedad2{height:100%;width:100%;position:relative;background:#202222}
+#locationBlock .mapa-link{display:none}
+#locationBlock .leaflet-container{font-family:Montserrat,sans-serif;color:#121212}
+#locationBlock .leaflet-bar a{width:44px;height:44px;line-height:44px;color:#090909;display:grid;place-items:center;font-size:22px}
+#locationBlock .leaflet-control-zoom{box-shadow:none;border:0}
+#locationBlock .leaflet-popup-close-button{color:#333;width:30px;height:30px;font-size:21px}
+#locationBlock .leaflet-popup-content{margin:17px 30px 17px 18px}
+#locationBlock .leaflet-control-attribution{color:#161616}
+#contacto{background:#121212}
+#contacto .sheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(44px,8vw,130px);align-items:start}
+#contacto h2{font-size:clamp(2rem,3.8vw,3.2rem);line-height:1.08}
+.contactName{margin:34px 0;gap:22px}
+.contactName img{width:clamp(76px,9vw,130px);aspect-ratio:3/4;object-fit:cover;object-position:50% 100%;flex:none}
+.contactName strong{font:400 clamp(1.13rem,1.63vw,1.65rem)/1.4 Montserrat,sans-serif;letter-spacing:.018em;word-spacing:.045em}
+.contactName small{font:500 .75rem/1.6 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.08em;display:block;margin-top:6px;color:var(--gold-light)}
+.ig-form .btn-submit{border:0;text-transform:uppercase;color:var(--bg);font-family:Montserrat,sans-serif;letter-spacing:.13em}
+.ig-form input,.ig-form textarea{border-radius:0}
+.ig-form textarea{resize:vertical}
+.ig-form .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.ig-form .formHeading{font-size:1.05rem;font-weight:400;line-height:1.5}
+.ig-form .formHeading b{font-weight:600}
+.hint{font-size:.83rem;line-height:1.6;color:#cbc8c2;margin-top:14px}
+#other{padding-block:76px}
+#other h2{margin-bottom:32px}
+.brothers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.brothers .card-propiedad{color:var(--text);min-width:0;align-items:stretch;display:flex;flex-direction:column;text-align:left;container:placa / inline-size}
+.brothers .card-imagen{width:100%;aspect-ratio:3/2;min-height:0;position:relative;overflow:hidden}
+.brothers img{object-fit:cover;width:100%;height:100%}
+.brothers .card-cuerpo{width:100%}
+.brothers .card-titulo{margin:0 0 6px}
+#pie.ig-foot{border-top:1px solid var(--line)}
+#bcPanel .bc-eyebrow{color:var(--gold-light)}
+#bcPanel .bc-group label{font-size:12px;letter-spacing:.13em;font-weight:500}
+#bcPanel .bc-submit{min-height:50px;letter-spacing:.13em;font-size:12px;font-weight:600;color:#080808}
+#bcPanel :is(input,textarea){width:100%;border-color:#737579}
+#bcPanel #context{font:500 .92rem/1.5 Montserrat,sans-serif;margin:0 0 16px}
+#bcPanel .bc-cerrar{color:var(--text)}
+#bcPanel .bc-cerrar:focus-visible{outline:2px solid var(--gold-light)}
+#bcPanel .bc-group{min-width:0}
+#bcPanel .bc-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#bcPanel .bc-row.bc-full{grid-template-columns:minmax(0,1fr)}
+#bcPanel h3{color:var(--text)}
+body.menuOpen{overflow:hidden}
+body:has(dialog[open],.tour-ampliado){overflow:hidden}
+body:has(.tour-ampliado,.pnlm-fullscreen-toggle-button.pnlm-fullscreen-toggle-button-active) .bc-btn{visibility:hidden}
+body:has(#contacto input:focus,#contacto textarea:focus) #bcBtn{visibility:hidden}
+@media(min-width:901px){
+ #contacto .ig-form{padding-bottom:32px}
 
-    .e-breadcrumb { font-size:.62rem; font-weight:500; letter-spacing:.2em; text-transform:uppercase; color:var(--gris2); margin-bottom:1rem; }
-    .e-breadcrumb span { color:var(--gold); }
-    .e-titulo { font-family:'Montserrat',sans-serif; font-size:clamp(1.4rem,3vw,2.2rem); font-weight:500; letter-spacing:0.04em; line-height:1.2; color:var(--negro); margin-bottom:.4rem; text-transform:uppercase; }
-    .e-public-ref { font-size:.62rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dorado); margin-bottom:.45rem; }
-    .e-ubicacion { font-size:.78rem; color:var(--gris); margin-bottom:1.2rem; display:flex; align-items:center; gap:.4rem; }
-    .e-precio { font-family:'Montserrat',sans-serif; font-size:clamp(1.4rem,3vw,2rem); font-weight:600; color:var(--negro); margin-bottom:.2rem; line-height:1; }
-    .e-precio-sub { font-size:.72rem; color:var(--gris); letter-spacing:.08em; margin-bottom:2rem; }
+}
+@media(max-width:1100px){
+ .keydata{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:24px}
+ .fact:nth-child(3n+1){border-left:none}
+ .pair{gap:36px}
+ .amen{gap:13px 17px}
+ .amen li{font-size:.86rem;gap:9px}
+ .contactName{gap:14px}
+}
+@media(max-width:900px){
+ .headline{column-gap:16px;padding-top:30px}
+ .headline h1{font-size:clamp(2rem,4.7vw,2.65rem)}
+ .pair{grid-template-columns:1fr;gap:42px}
+ .pair h2{margin-bottom:22px}
+ #contacto .sheet{grid-template-columns:1fr}
+ #contacto .sheet>div:first-child{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px}
+ #contacto h2{grid-column:1/-1}
+ #contacto h2 br{display:none}
+ #contacto .contactName{margin:23px 0 0}
 
-    /* specs estándar */
-    .specs-row { display:flex; flex-wrap:wrap; justify-content:space-between; margin-bottom:2.5rem; padding-bottom:2rem; border-bottom:1px solid var(--borde); }
-    .spec-item { text-align:center; min-width:48px; }
-    .spec-val { font-family:'Montserrat',sans-serif; font-size:1.8rem; font-weight:300; color:var(--negro); line-height:1; display:block; margin-bottom:.3rem; }
-    .spec-lbl { font-size:.58rem; letter-spacing:.15em; text-transform:uppercase; color:var(--gris2); }
+ .ig-form .cols{gap:16px}
+ .fotos{height:clamp(300px,42vw,370px);grid-template-columns:1.8fr 1fr}
+ .photoTag{left:12px;bottom:12px;font-size:.72rem;padding-inline:13px}
+ #ubicacion{grid-template-columns:1fr;gap:24px}
+ #ubicacion .location{margin-bottom:18px}
+ .brothers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .money{flex-wrap:wrap;max-width:250px}
+ .sign{width:110px}
+}
 
-    /* section heading */
-    .sh { font-family:'Montserrat',sans-serif; font-size:.68rem; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--negro); margin-bottom:1rem; padding-bottom:.7rem; border-bottom:2px solid var(--negro); display:inline-block; }
+@media(max-width:700px){
+ .headline{grid-template-columns:minmax(0,1fr);padding:27px 0 18px;gap:0}
+ .headline h1{font-size:clamp(1.85rem,8.25vw,2.6rem);line-height:1.09;letter-spacing:-.012em}
+ .location{font-size:.84rem;gap:0 12px;line-height:1.45;margin:3px 0}
+ .location>span{gap:5px}
+ .locate{font-size:.79rem;min-height:44px}
+ .money{grid-row:3;max-width:100%;font-size:clamp(1.54rem,6.8vw,2rem);justify-content:flex-start;gap:9px}
+ .money small{font-size:.85rem}
+ .headline .util{display:none}
+ .mobileActions{display:flex;justify-content:flex-start;flex-wrap:wrap;margin-top:18px;gap:10px 19px}
+ .mobileActions button{min-height:44px}
+ .mobileActions .textBtn{min-width:44px;font-size:.82rem}
+ .fotos{height:auto;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto;gap:4px;margin-inline:calc(-1 * var(--edge))}
+ .tile.lead{grid-column:1/-1;grid-row:auto;aspect-ratio:3/2}
+ .tile:not(.lead){aspect-ratio:1.95}
+ .fotos.two .tile:nth-child(2){display:none}
+ .tile .round{left:10px}
+ .tile>.next{left:auto;right:10px}
+ .tile .count{bottom:10px;left:14px;font-size:.69rem}
+ .sign{right:13px;bottom:16px;width:94px}
+ .photoTag{left:50%;bottom:50%;transform:translate(-50%,50%);font-size:clamp(10px,2.72vw,12px);line-height:1.2;padding:8px 12px;white-space:nowrap;gap:7px}
+ .photoTag.primary{letter-spacing:.035em}
+ .photoTag svg{width:18px;height:18px}
+ .card-badge{top:12px;left:14px}
+ .keydata{padding:26px 0;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 0}
+ .fact{padding:0 6px;gap:7px}
+ .fact:nth-child(2n+2){border-left:1px solid var(--line)}
+ .fact:nth-child(2n+1){border-left:0}
+ .fact dd{font-size:1.42rem;line-height:1.2;gap:7px}
+ .fact dd.long{font-size:1.1rem;text-align:center}
+ .fact dd svg{width:21px}
+ .fact dt{font-size:.75rem;letter-spacing:.065em}
+ .finance{grid-template-columns:1fr;gap:22px}
+ .finance dl div{font-size:.89rem}
+ .pair{padding:50px 0}
+ .pair h2{font-size:1.96rem}
+ .copy{font-size:1rem;line-height:1.72}
+ .amen{gap:15px 16px}
+ .amen li{font-size:.84rem;line-height:1.42}
+ .amen svg{width:20px;height:20px}
+ .segments{gap:8px}
+ .segments .action{min-width:110px;padding-inline:18px;font-size:.75rem}
+ .mediahead{margin-bottom:22px;gap:17px}
+ #medios [id$="Viewer"]{height:clamp(325px,49svh,460px)!important}
+ #medios [id$="Bloque"]{margin-inline:calc(-1 * var(--edge))}
+ #medios .tour360-logo{width:92px}
+ #medios .tour-ambiente{font-size:12px}
+ #locationBlock .prop-mapa{height:310px}
+ #contacto .sheet{gap:36px}
+ #contacto .sheet>div:first-child{display:block}
 
-    /* amenidades */
-    .amenidades-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.7rem; margin-bottom:2.5rem; }
-    .amenidad-item { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; padding:.9rem .5rem; background:var(--blanco); border:1px solid var(--borde); text-align:center; font-size:.63rem; color:var(--gris); letter-spacing:.04em; transition:border-color .2s,color .2s; }
-    .amenidad-item:hover { border-color:var(--gold); color:var(--negro); }
-    .amenidad-item svg { width:20px; height:20px; stroke:var(--gold); fill:none; stroke-width:1.5; flex-shrink:0; }
+ #contacto .ig-form .cols{grid-template-columns:1fr}
+ .contactName img{width:74px}
+ .contactName strong{font-size:1.18rem}
+ .contactName small{font-size:.68rem}
+ .brothers{grid-template-columns:1fr}
+ #other{padding-block:54px}
+ #bcPanel .bc-row{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:370px){.amen{grid-template-columns:1fr}.photoTag{padding-inline:9px;gap:4px}.money{font-size:1.58rem}.textBtn{font-size:.78rem}.keydata .fact dd.long{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important;animation:none!important}}
 
-    /* descripcion */
-    .prop-desc { font-size:.88rem; color:var(--gris); line-height:2; margin-bottom:3rem; white-space:pre-wrap; }
+#medios .tour-ampliar{line-height:1;font-family:Montserrat,sans-serif}
+#medios .tour360-wrap:has(.tour-ampliado) .tour360-logo{display:none}
+#medios .tour-ampliado, #medios .tour-paseo:fullscreen{width:100vw;height:100dvh}
+html{scroll-padding-top:calc(var(--navH) + 20px)}
+#ficha .copy{color:#d3d0ca}
+#ficha .copy p{font-weight:400}
+#ficha .money{letter-spacing:-.018em}
+#ficha .fact{min-width:0}
+#ficha .keydata .fact dd{white-space:nowrap}
+#ficha .tile>.round{touch-action:manipulation}
+#medios .pnlm-controls-container{z-index:7}
+#ficha .tile .photo{user-select:none;-webkit-user-drag:none}
+#ficha .tile:has([data-section]) .photoTag{white-space:nowrap}
+#ficha #ubicacion .leaflet-touch .leaflet-control-attribution{max-width:100%}
+#contacto .ig-form label{color:#e1ddd7}
+#contacto .ig-form input,#contacto .ig-form textarea,#bcPanel input,#bcPanel textarea{font-size:16px}
+#contacto .btn-submit{min-height:50px}
 
-    /* video */
-    .prop-video { margin-bottom:2.5rem; }
-    .video-wrap { position:relative; aspect-ratio:16/9; overflow:hidden; background:#111; cursor:pointer; }
-    .video-wrap iframe { position:absolute; inset:0; width:100%; height:100%; border:none; }
-    .video-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform .4s; }
-    .video-wrap:hover .video-thumb { transform:scale(1.03); }
-    .video-play-btn { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:64px; height:64px; border-radius:50%; background:rgba(201,168,76,0.92); display:flex; align-items:center; justify-content:center; transition:transform .2s, background .2s; }
-    .video-wrap:hover .video-play-btn { transform:translate(-50%,-50%) scale(1.1); background:var(--gold); }
-    .video-play-btn svg { width:22px; height:22px; fill:#fff; margin-left:4px; }
+@media(min-width:1101px){
+ .primera .fotos{height:clamp(304px,var(--alto,50svh),594px)}
+ .primera .keydata{padding-block:clamp(23px,2.05vw,30px)}
+ .primera .fact{padding-inline:10px}
+ .primera.baja .keydata{padding-right:clamp(0px,calc(320px - (100vw - 100%) / 2),300px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 0}
+ .primera.baja .fact:nth-child(4){border-left:none}
+}
+@media(min-width:761px) and (max-width:1100px){
+ .fact{padding-inline:6px}
+ .fact dt{letter-spacing:.075em}
+ .fact dd.long{font-size:.96rem}
+}
+@media(max-width:760px){
+ body:not(.bc-abierto):not(:has(#navLinks.open,dialog[open],.modal-galeria.abierto)) #bcHost::before{height:calc(74px + env(safe-area-inset-bottom,0px));background:#080808;border-top:1px solid #ffffff1c}
+ body:has(#contacto input:focus,#contacto textarea:focus,.tour-ampliado) #bcHost::before{display:none}
+ #ficha .headline .location{font-size:.82rem;min-height:40px;column-gap:10px}
+ #ficha .headline{padding-top:23px}
+ .keydata{padding-top:21px}
+ .tile .photoTag{font-size:clamp(11px,2.94vw,12px)}
+}
+@media(max-width:360px){
+ #ficha .fotos .tile .photoTag{padding:6px 8px;font-size:10.5px;letter-spacing:.015em}
+ #ficha .headline .location{font-size:.78rem}
+ .fact dd{font-size:1.23rem}
+ .fact dt{font-size:.7rem}
+}
 
-    /* mapa */
-    .prop-mapa { margin-bottom:2.5rem; }
-    #mapaPropiedad,#mapaPropiedad2 { height:360px; border:1px solid var(--borde); }
-    .mapa-link { display:inline-flex; align-items:center; gap:.4rem; font-size:.72rem; color:var(--gold); margin-top:.6rem; border-bottom:1px solid rgba(201,168,76,.3); }
+#locationBlock .leaflet-bar a,#locationBlock .leaflet-popup-close-button,#locationBlock .leaflet-popup-content,#medios .pnlm-container{font-family:Montserrat,sans-serif}
+#locationBlock .leaflet-popup-close-button{height:44px;width:44px;display:grid;place-items:center;padding:0}
+#locationBlock .leaflet-popup-content{margin-right:44px}
+#medios .pnlm-controls-container .pnlm-fullscreen-toggle-button{margin:6px 0 0}
+#medios .pnlm-controls-container .pnlm-zoom-controls{display:grid;gap:6px;height:94px;margin:0}
+#medios .pnlm-controls-container :is(.pnlm-zoom-in,.pnlm-zoom-out,.pnlm-fullscreen-toggle-button){width:44px;height:44px;display:grid;place-items:center;background:#161616bf!important;border:1px solid #fff6;outline-offset:1px;border-radius:50%}
+#contacto .ig-form .cols{align-items:start}
+#contacto .ig-form .cols label>small{font-size:inherit;text-transform:none}
+#contacto .ig-form label:has(>small){font-size:12px}
+#contacto .ig-form .cols label{line-height:18px}
+#contacto .ig-form .cols label>input{display:block}
+#ficha .video-wrap img{object-position:center}
+#ficha .fact:nth-child(2):last-child,#ficha .fact:only-child{border-color:var(--line)}
+@media(max-width:1100px) and (min-width:761px){.primera .keydata{grid-template-columns:repeat(3,minmax(0,1fr))}.fact:nth-child(3n+1){border-left:none}.pair h2{font-size:clamp(1.87rem,3.2vw,2.4rem)}}
+@media(max-width:760px){
+ body:has(#ficha:not([hidden])):not(.bc-abierto):not(:has(#navLinks.open,dialog[open],.modal-galeria.abierto)) #bcHost::before{background:#080808;height:calc(74px + env(safe-area-inset-bottom,0px))}
+ #navBurger{min-width:44px;min-height:44px;align-items:center;justify-content:center}
+ .headline h1{text-wrap:balance}
+}
+@media(max-width:700px){
+ #ficha .tile.lead{aspect-ratio:auto;height:var(--toma,66.67vw)}
+ #ficha .headline .location:has(.locate){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ #ficha .headline .location{margin-block:7px}
+ #ficha .headline .location>span{line-height:1.47}
+ #ficha .headline .location>span svg{margin-right:2px}
+ .headline .locate{text-underline-offset:4px;min-width:86px;text-align:right}
+ .copy p{overflow-wrap:anywhere}
+ #contacto .ig-form .cols label{line-height:1.5}
+ #ficha .contactName{margin-top:24px}
+ #contacto .contactName small{letter-spacing:.045em}
+}
 
-    /* SIDEBAR */
-    .e-sidebar { position:sticky; top:5.5rem; }
-    .sidebar-precio { background:var(--negro); padding:1.5rem; margin-bottom:1rem; }
-    .sidebar-precio-num { font-family:'Montserrat',sans-serif; font-size:1.4rem; font-weight:600; color:var(--gold); line-height:1; margin-bottom:.2rem; }
-    .sidebar-precio-sub { font-size:.65rem; color:rgba(240,237,232,.5); letter-spacing:.1em; }
-    .asesor-card { background:var(--blanco); border:1px solid var(--borde); padding:1.5rem; text-align:center; margin-bottom:1rem; }
-    .asesor-foto-ph { width:72px; height:72px; border-radius:50%; background:var(--bg); border:2px solid var(--borde); margin:0 auto .8rem; display:flex; align-items:center; justify-content:center; }
-    .asesor-foto-ph svg { width:32px; height:32px; stroke:var(--gris2); fill:none; stroke-width:1.5; }
-    .asesor-nombre { font-family:'Cormorant Garamond',serif; font-size:1.1rem; font-weight:400; color:var(--negro); margin-bottom:.2rem; }
-    .asesor-cargo { font-size:.62rem; letter-spacing:.15em; text-transform:uppercase; color:var(--gris2); margin-bottom:1.2rem; }
-    .btn-wsp { display:flex; align-items:center; justify-content:center; gap:.55rem; width:100%; padding:.85rem; background:#25D366; color:#fff; font-family:'Montserrat',sans-serif; font-size:.68rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; border:none; transition:opacity .2s; }
-    .btn-wsp:hover { opacity:.88; }
-    .sidebar-acciones { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:1rem; }
-    .btn-accion { display:flex; align-items:center; justify-content:center; gap:.4rem; padding:.7rem .5rem; font-family:'Montserrat',sans-serif; font-size:.62rem; font-weight:500; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--borde); background:var(--blanco); color:var(--gris); transition:all .2s; cursor:pointer; }
-    .btn-accion:hover { border-color:var(--gold); color:var(--negro); }
-    .btn-accion svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:1.8; }
-    .form-card { background:var(--blanco); border:1px solid var(--borde); padding:1.5rem; }
-    .form-title { font-size:.62rem; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--negro); margin-bottom:1.2rem; padding-bottom:.8rem; border-bottom:1px solid var(--borde); }
-    .f-grupo { display:flex; flex-direction:column; gap:.3rem; margin-bottom:.8rem; }
-    .f-grupo label { font-size:.6rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--gris2); }
-    .f-grupo input,.f-grupo textarea { background:var(--bg); border:1px solid var(--borde); color:var(--negro); padding:.65rem .8rem; font-family:'Montserrat',sans-serif; font-size:.82rem; font-weight:300; outline:none; transition:border-color .2s; resize:vertical; }
-    .f-grupo input:focus,.f-grupo textarea:focus { border-color:var(--gold); }
-    .btn-enviar { width:100%; padding:.9rem; background:var(--negro); color:var(--bg); font-family:'Montserrat',sans-serif; font-size:.68rem; font-weight:700; letter-spacing:.15em; text-transform:uppercase; border:none; cursor:pointer; transition:background .2s; margin-top:.5rem; }
-    .btn-enviar:hover { background:var(--negro2); }
-    .alerta { padding:.7rem .8rem; font-size:.78rem; margin-bottom:.8rem; }
-    .alerta-ok { background:rgba(39,174,96,.08); border-left:3px solid #27ae60; color:#27ae60; }
-    .alerta-err { background:rgba(192,57,43,.08); border-left:3px solid #c0392b; color:#c0392b; }
+@media (min-width:761px) and (max-width:1100px) and (max-height:890px){
+ .primera .keydata{padding-inline-end:max(0px,calc(318px - (100vw - 100%) / 2))}
+ .primera .fact dd.long{font-size:clamp(.88rem,1.6vw,1.02rem)}
+ .primera .fact dt{font-size:.72rem;letter-spacing:.045em}
+ .primera .fact dd{gap:6px}
+}
+@media (min-width:761px) and (max-width:950px){
+ .primera .fact dd{font-size:1.2rem}
+ .primera .fact dd svg{width:20px}
+ .primera .fact{padding-inline:3px}
+}
+@media(min-width:761px) and (max-width:1100px){#medios [id$="Viewer"]{height:clamp(320px,min(52vw,100svh - 280px),510px)!important}}
+@media(max-width:760px){.tile .photoTag{font-weight:600}}
 
-    /* ══════════════════════════════════════
-       TEMPLATE PREMIUM
-    ══════════════════════════════════════ */
-    /* Hero */
-    .p-hero { position:relative; height:100vh; min-height:600px; overflow:hidden; }
-    .p-hero-img { width:100%; height:100%; object-fit:cover; display:block; }
-    .p-hero-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, rgba(0,0,0,.1) 0%, rgba(0,0,0,.0) 40%, rgba(0,0,0,.65) 100%); }
-    .p-hero-content { position:absolute; bottom:0; left:0; right:0; padding:3rem; }
-    .p-hero-sub { font-size:.65rem; font-weight:500; letter-spacing:.25em; text-transform:uppercase; color:rgba(255,255,255,.7); margin-bottom:.8rem; }
-    .p-hero-titulo { font-family:'Cormorant Garamond',serif; font-size:clamp(2rem,5vw,3.8rem); font-weight:400; color:#fff; line-height:1.1; margin-bottom:.6rem; }
-    .p-public-ref { font-family:'Montserrat',sans-serif; font-size:.62rem; letter-spacing:.18em; text-transform:uppercase; color:rgba(255,255,255,.75); margin-bottom:.55rem; }
-    .p-hero-precio { font-family:'Montserrat',sans-serif; font-size:clamp(1.2rem,2.5vw,1.8rem); font-weight:600; color:var(--gold2); }
-    .p-scroll-indicator { position:absolute; right:2rem; bottom:3rem; writing-mode:vertical-rl; font-size:.6rem; font-weight:500; letter-spacing:.3em; text-transform:uppercase; color:rgba(255,255,255,.5); display:flex; align-items:center; gap:.6rem; }
-    .p-scroll-indicator::after { content:''; display:block; width:1px; height:40px; background:rgba(255,255,255,.3); }
 
-    /* Specs premium */
-    .p-specs-section { background:var(--bg); padding:4rem 2rem; }
-    .p-specs-inner { max-width:1100px; margin:0 auto; }
-    .p-specs-label { font-size:.62rem; font-weight:500; letter-spacing:.3em; text-transform:uppercase; color:var(--gris2); text-align:center; margin-bottom:2.5rem; }
-    .p-specs-row { display:grid; grid-template-columns:repeat(5,1fr); margin-bottom:3rem; padding-bottom:3rem; border-bottom:1px solid var(--borde); }
-    .p-spec { text-align:center; padding:1.5rem 1rem; border-right:1px solid var(--borde); display:flex; flex-direction:column; align-items:center; justify-content:center; }
-    .p-spec:last-child { border-right:none; }
-    .p-spec-val { font-family:'Montserrat',sans-serif; font-size:clamp(1.8rem,3vw,2.8rem); font-weight:300; color:var(--negro); line-height:1; display:block; margin-bottom:.6rem; white-space:nowrap; }
-    .p-spec-val.texto-largo { font-size:clamp(.9rem,1.5vw,1.2rem); font-weight:400; white-space:normal; line-height:1.3; }
-    .p-spec-lbl { font-size:.55rem; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--gris2); }
-    @media(max-width:700px){
-      .p-specs-section { padding:3rem 1rem; }
-      .p-specs-row { grid-template-columns:repeat(2,minmax(0,1fr)) !important; margin-bottom:2rem; padding-bottom:2rem; }
-      .p-spec { min-width:0; padding:1.25rem .5rem; border-bottom:1px solid var(--borde); }
-      .p-spec:nth-child(odd) { border-right:1px solid var(--borde); }
-      .p-spec:nth-child(even) { border-right:none; }
-      .p-spec-val,
-      .p-spec-val.texto-largo { max-width:100%; font-size:clamp(1.2rem,7vw,1.65rem); white-space:normal; overflow-wrap:anywhere; }
-    }
 
-    /* Amenidades premium */
-    .p-amenidades-section { padding:0 2rem 3.5rem; }
-    .p-amenidades-inner { max-width:900px; margin:0 auto; }
-    .p-amen-label { font-size:.62rem; font-weight:600; letter-spacing:.3em; text-transform:uppercase; color:var(--gris2); text-align:center; margin-bottom:1.8rem; }
-    .p-amen-grid { display:flex; flex-wrap:wrap; gap:.6rem; justify-content:center; }
-    .p-amen-chip { display:flex; align-items:center; gap:.6rem; padding:.6rem 1rem; border:1px solid var(--borde); background:var(--blanco); font-size:.68rem; color:var(--negro); letter-spacing:.04em; transition:border-color .2s; }
-    .p-amen-chip:hover { border-color:var(--gold); }
-    .p-amen-chip svg { width:16px; height:16px; stroke:var(--gold); fill:none; stroke-width:1.5; flex-shrink:0; }
+/* Premium - foto, selector de imágenes y datos en tres niveles independientes. */
+main.residencia{--aire:clamp(70px,7.2vw,120px);--banda:clamp(98px,12svh,118px);--vistas:7;--hueco:10px;padding-top:0}
 
-    /* Descripcion + sidebar premium */
-    .p-content-wrap { max-width:1200px; margin:0 auto; padding:3.5rem 2rem; display:grid; grid-template-columns:1fr 340px; gap:3.5rem; align-items:start; }
-    @media(max-width:900px){ .p-content-wrap{grid-template-columns:1fr; padding:2rem 1.5rem;} }
+/* El pie queda fuera de la paleta clara y hereda el estilo institucional. */
+:root[data-plantilla="blanca"] :is(#nav,.residencia,#bcHost,#photos,#preview,#feedback){
+ color-scheme:light;
+ --bg:#fff;--surface:#fff;--surface2:#f7f6f3;--text:#121211;--warm:#121211;--t:#302f2c;
+ --dim:#524f49;--muted:#55524d;--stroke:rgba(12,12,11,.29);--line:rgba(12,12,11,.36);
+ --hair:var(--line);--oroTinta:#805d11;--negro:#11110f;
+ --cabecera:rgba(255,255,255,.97);--tintaMenu:#32312f;--activoMenu:#080808;--separadorMenu:#15141138;
+ --firmaClara:0;--firmaOscura:1;--focoMenu:#725316;
+}
+/* La foto pasa por detrás de la firma. El mismo umbral de la ficha original
+   activa el menú del color de la plantilla. */
+#nav.sobreCasa{
+ background:transparent!important;border-bottom-color:transparent;
+ transition:background-color .32s ease,box-shadow .32s ease;
+}
+#nav.sobreCasa::before{
+ content:"";position:absolute;z-index:-1;inset:0 0 auto;pointer-events:none;
+ height:calc(var(--navH)*2.25);
+ background:linear-gradient(180deg,rgba(7,11,14,.64),rgba(7,11,14,.49) 28%,rgba(7,11,14,.19) 61%,transparent);
+ transition:opacity .32s ease;
+}
+#nav.sobreCasa.scrolled{
+ background:var(--cabecera)!important;
+ box-shadow:0 1px 0 var(--line);
+}
+#nav.sobreCasa.scrolled::before{opacity:0}
+#nav.sobreCasa .nav-logo picture{position:relative;display:block}
+#nav.sobreCasa .nav-logo picture::after{
+ content:"";position:absolute;inset:0;opacity:0;pointer-events:none;
+ background:url("logohorizontalnegro.png") center/contain no-repeat;
+ background-image:image-set(url("logohorizontalnegro.webp") type("image/webp"),url("logohorizontalnegro.png") type("image/png"));
+}
+#nav.sobreCasa .nav-logo img{transition:opacity .26s ease}
+#nav.sobreCasa .nav-logo picture::after{transition:opacity .26s ease}
+#nav.sobreCasa.scrolled .nav-logo img{opacity:var(--firmaClara)}
+#nav.sobreCasa.scrolled .nav-logo picture::after{opacity:var(--firmaOscura)}
+#nav.sobreCasa .nav-links:not(.open) .nav-link{
+ color:#fff!important;text-shadow:0 1px 4px #09121a6b;position:relative;
+ transition:color .26s ease,text-shadow .26s ease;
+}
+#nav.sobreCasa .nav-links:not(.open) .nav-link.active{font-weight:600}
+#nav.sobreCasa .nav-links:not(.open) .nav-link::after{
+ content:"";position:absolute;inset:auto 1rem 8px;height:1px;background:currentColor;
+ transform:scaleX(0);transition:transform .2s ease;transform-origin:left;
+}
+#nav.sobreCasa .nav-links:not(.open) .nav-link:is(:hover,:focus-visible)::after{transform:scaleX(1)}
+#nav.sobreCasa.scrolled .nav-links:not(.open) .nav-link{color:var(--tintaMenu)!important;text-shadow:none}
+#nav.sobreCasa.scrolled .nav-links:not(.open) .nav-link:is(.active,:hover){color:var(--activoMenu)!important}
+#nav.sobreCasa .nav-sep{background:#ffffff69}
+#nav.sobreCasa.scrolled .nav-sep{background:var(--separadorMenu)}
+#nav.sobreCasa .nav-cta{transition:background-color .26s,color .26s,box-shadow .26s}
+#nav.sobreCasa:not(.scrolled) .nav-links:not(.open) .nav-cta{
+ background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.78);
+ color:#fff;text-shadow:0 1px 4px #0006;
+}
+#nav.sobreCasa:not(.scrolled) .nav-links:not(.open) .nav-cta:is(:hover,:focus-visible){background:#f0ede8;color:#080808;text-shadow:none}
+#nav.sobreCasa .nav-burger span{background:#fff}
+#nav.sobreCasa.scrolled .nav-burger:not(.open) span{background:var(--tintaMenu)}
+#nav.sobreCasa.scrolled :focus-visible{outline-color:var(--focoMenu)}
+#nav.sobreCasa .nav-links.open :focus-visible{outline-color:var(--gold-light)}
+#nav.sobreCasa .nav-links.open{padding-top:max(80px,12svh)}
+@media(min-width:901px) and (max-width:1100px){#nav.sobreCasa .nav-link{padding-inline:.45rem}}
+.residencia .portada{position:relative;isolation:isolate;background:#080808}
+.vistaCasa{position:relative;background:#111}
+.portada #openMain{display:block;position:relative;cursor:zoom-in;overflow:hidden;touch-action:pan-y pinch-zoom;width:100%;height:100vh;height:100dvh;padding:0;background:#111}
+.portada #openMain:focus-visible{outline-offset:-4px}
+.portada #mainShot{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;user-select:none;-webkit-user-drag:none}
+.portada #mainShot[data-toma="0"]{object-position:38% min(0px,calc(100dvh - 49.5vw))}
+.portada #mainShot[data-toma="1"]{object-position:46% 56%}
+.portada #mainShot[data-toma="10"]{object-position:50% 72%}
+.portada #mainShot[data-toma="13"]{object-position:48% 56%}
+.vistaCasa .bajarFotos{
+ display:grid;place-items:center;position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;
+ transform:translateX(-50%);width:48px;height:56px;color:#fff;
+ transition:opacity .2s ease,visibility .2s ease;
+}
+.bajarFotos svg{width:28px;height:34px;stroke-width:1.3;filter:drop-shadow(0 1px 3px rgba(0,0,0,.85));transition:transform .25s ease}
+.bajarFotos:hover svg{transform:translateY(4px)}
+#nav.scrolled ~ #ficha .bajarFotos{opacity:0;visibility:hidden;pointer-events:none}
+@media(max-width:760px){
+ .vistaCasa .bajarFotos{bottom:calc(70px + env(safe-area-inset-bottom,0px));height:44px}
+ body:has(#ficha:not([hidden]) .residencia):has(#nav.sobreCasa:not(.scrolled)) #bcHost::before{background:transparent;border:0}
+}
+.serieFotos{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:clamp(10px,1vw,24px);padding:0 max(320px,5.22vw) 0 max(14px,calc(var(--edge) - 28px));height:var(--banda)}
+.serieFotos :is(.prev,.next){height:100%;max-height:72px;width:44px;display:grid;place-items:center;color:#f0ede8}
+.serieFotos :is(.prev,.next) svg{stroke-width:1.45}
+.serieFotos :is(.prev,.next):hover{color:var(--gold-light)}
+.serieFotos #actual{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.serieFotos .miniaturas{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% + var(--hueco)) / var(--vistas) - var(--hueco));gap:var(--hueco);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x mandatory;min-width:0;padding:5px 0}
+.serieFotos .miniaturas::-webkit-scrollbar{display:none}
+.miniaturas button{display:block;position:relative;min-width:0;min-height:44px;height:calc(var(--banda) - 32px);background:#171717;scroll-snap-align:start}
+.miniaturas img{display:block;width:100%;height:100%;object-fit:cover;opacity:.62;user-select:none;-webkit-user-drag:none;transition:opacity .18s}
+.miniaturas button:is([aria-pressed=true],:hover,:focus-visible) img{opacity:1}
+.miniaturas button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 0 -5px;height:2px;background:#e8c97a}
+.miniaturas button:focus-visible{outline-offset:-2px}
+.residencia .tituloFoto{display:grid;align-items:baseline;grid-template-columns:1fr auto;column-gap:24px;padding:clamp(34px,4.1vw,68px) 0 clamp(30px,3vw,50px)}
+.tituloFoto .operacion{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-bottom:15px;font:500 12px/1.5 Montserrat,sans-serif;letter-spacing:.20em;text-transform:uppercase;color:#f0ede8}
+.tituloFoto .operacion:before{content:"";height:1px;width:38px;background:#e8c97a}
+.residencia h1{font-size:clamp(36px,4.3vw,62px);font-weight:200;line-height:1.07;letter-spacing:-.018em}
+.residencia h1 b{white-space:nowrap}
+.residencia .money{max-width:none;justify-self:end;font-size:clamp(25px,2.75vw,42px);line-height:1.15}
+.residencia .franja{border-block:1px solid var(--line)}
+#ficha .residencia .keydata{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:0;padding:clamp(26px,2.5vw,38px) 0;align-items:center}
+.residencia .keydata>div{display:flex;align-items:center;flex-direction:column-reverse;gap:8px}
+.residencia .keydata>div+div{border-left:1px solid var(--line)}
+.residencia .keydata dt{color:#d2cfca;font-size:12px;font-weight:500;line-height:1.4;letter-spacing:.17em;text-transform:uppercase;text-align:center}
+.residencia .keydata dd{font-weight:300;font-size:clamp(28px,2.48vw,42px);letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.08}
+.reportaje>span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #f0ede89e;transition:background .2s}
+@media(max-width:1720px){main.residencia{--vistas:6}}
+@media(max-width:1480px){main.residencia{--vistas:5}}
+@media(max-width:1210px){main.residencia{--vistas:4;--hueco:8px}}
+@media(max-width:990px){main.residencia{--vistas:3;--banda:98px}.residencia .keydata dt{letter-spacing:.09em}}
+@media(min-width:761px) and (min-aspect-ratio:23/10){
+ .portada #mainShot[data-toma="0"]{object-position:50% 65%}
+}
+@media(max-width:760px){
+ main.residencia{--aire:60px;--vistas:5;--banda:86px;--hueco:7px}
+ .portada #mainShot[data-toma="0"]{object-position:max(35%,calc(20% - 16vw)) 54%}
+ .portada #mainShot[data-toma="1"]{object-position:43% 50%}
+ .portada #mainShot[data-toma="2"]{object-position:30% 50%}
+ .serieFotos{gap:4px;padding:0 4px}
+ .serieFotos :is(.prev,.next){height:54px}
+ .serieFotos :is(.prev,.next) svg{width:19px}
+ .miniaturas button{height:min(68px,calc(var(--banda) - 26px))}
+ .residencia .tituloFoto{grid-template-columns:1fr;gap:0;padding:23px 0 28px}
+ .tituloFoto .operacion{margin-bottom:10px;gap:11px;font-size:11px}
+ .tituloFoto .operacion:before{width:28px}
+ .residencia h1{font-size:clamp(31px,7.8vw,42px);text-wrap:balance}
+ .residencia .money{grid-row:auto;justify-self:start;font-size:clamp(24px,6.3vw,32px);margin-top:14px}
+ .residencia .keydata dt{font-size:11px}
+ .residencia .keydata dd{font-size:25px}
+}
+@media(max-width:605px) and (max-aspect-ratio:3/4){.portada #mainShot[data-toma="1"]{object-position:calc(35% + 12vw) 50%}}
+@media(max-width:605px){main.residencia{--vistas:4;--banda:80px}}
+@media(max-width:480px){
+ main.residencia{--vistas:3;--banda:clamp(78px,11dvh,100px);--hueco:6px}
+ #ficha .residencia .keydata{grid-template-columns:1fr 1fr;gap:22px 0;padding-block:24px}
+ .residencia .keydata>div{gap:5px}
+ .residencia .keydata>div:nth-child(3){border:0}
+}
+@media(max-width:360px){
+ .residencia .keydata dt{font-size:10px}
+ .residencia h1{font-size:29px}
+ .serieFotos{gap:0;padding:0}
+}
+.residencia h2{font-size:clamp(2rem,3.8vw,3.2rem);line-height:1.05;letter-spacing:-.01em}
+.residencia .relato h2,.residencia .datosVenta h2{margin-bottom:clamp(18px,2vw,32px)}
+.residencia .copy p{max-width:62ch}
+.residencia .ambientes{display:grid;grid-template-columns:1.38fr 1fr;grid-template-areas:'escalera texto' 'escalera comedor';grid-template-rows:auto auto;align-items:stretch;padding-block:var(--aire);gap:clamp(25px,3vw,44px) clamp(45px,6.4vw,104px)}
+.residencia .relato{grid-area:texto;align-self:center}
+.reportaje{position:relative;display:block;overflow:hidden;background:#171717;cursor:zoom-in;width:100%;padding:0}
+.reportaje>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s ease}
+.reportaje>span{position:absolute;bottom:18px;right:18px;background:#07070780;color:#fff;border-color:#fff9}
+.reportaje.escalera{grid-area:escalera}
+.reportaje.comedor{grid-area:comedor;aspect-ratio:1.97}
+.exteriores{padding-bottom:var(--aire);border-bottom:1px solid var(--line)}
+.detalleParque{display:grid;align-items:center;grid-template-columns:1fr 1.25fr;gap:var(--g);margin-bottom:clamp(28px,3vw,52px)}
+.vistas{display:grid;grid-template-columns:minmax(0,1.91fr) minmax(0,1fr);gap:clamp(10px,1.1vw,20px)}
+.reportaje.muelle{aspect-ratio:1.56}
+.residencia .datosVenta{display:grid;align-items:start;grid-template-columns:1.22fr 1fr;gap:clamp(50px,8.4vw,145px);padding-block:var(--aire)}
+.datosVenta .amen{margin-top:32px;column-gap:18px}
+.datosVenta .venta dl>div{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;padding:15px 0;border-bottom:1px solid var(--line);font-size:1rem;line-height:1.5}
+.datosVenta .venta dl>div:first-child{padding-top:0}
+.datosVenta .venta dt{color:var(--t);font-weight:400}
+.datosVenta .venta dd{font-weight:500}
+.venta .util{justify-content:start;margin:18px 0 25px;gap:28px}
+.residencia .venta .ref{margin-top:16px}
+.residencia #medios .video-wrap{max-height:max(260px,100svh - 280px);width:100%}
 
-    /* Galería premium (carrusel con título) */
-    .p-galeria-section { padding:0 2rem 3rem; max-width:1200px; margin:0 auto; }
-    .p-galeria-label { font-size:.62rem; font-weight:600; letter-spacing:.3em; text-transform:uppercase; color:var(--gris2); margin-bottom:1.5rem; }
 
-    /* Relacionadas */
-    .relacionadas-section { background:var(--blanco); padding:4rem 2rem; border-top:1px solid var(--borde); }
-    .relacionadas-inner { max-width:1200px; margin:0 auto; }
-    .relacionadas-titulo { font-family:'Cormorant Garamond',serif; font-size:clamp(1.4rem,3vw,2rem); font-weight:400; color:var(--negro); margin-bottom:.5rem; }
-    .relacionadas-sub { font-size:.72rem; color:var(--gris); margin-bottom:2.5rem; }
-    .relacionadas-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; }
-    @media(max-width:768px){ .relacionadas-grid{grid-template-columns:1fr;} }
-    .rel-card { background:var(--bg); border:1px solid var(--borde); overflow:hidden; transition:border-color .3s; text-decoration:none; color:inherit; display:block; }
-    .rel-card:hover { border-color:var(--gold); }
-    .rel-card-img { height:200px; overflow:hidden; background:#222; }
-    .rel-card-img img { width:100%; height:100%; object-fit:cover; transition:transform .5s; }
-    .rel-card:hover .rel-card-img img { transform:scale(1.04); }
-    .rel-card-body { padding:1.2rem; }
-    .rel-card-tipo { font-size:.58rem; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); margin-bottom:.4rem; }
-    .rel-card-titulo { font-family:'Cormorant Garamond',serif; font-size:1.1rem; font-weight:400; color:var(--negro); margin-bottom:.4rem; line-height:1.3; }
-    .rel-card-precio { font-size:.8rem; color:var(--gris); }
+#ficha .residencia .venta:focus-visible,#ficha .residencia #contacto h2:focus-visible{outline:none}
 
-    /* NO ENCONTRADA */
-    #noEncontrado { padding:12rem 0; text-align:center; }
+.residencia #medios .video-play-btn{color:#fff;border:1px solid #fffd;background:#06060673;backdrop-filter:blur(4px)}
+.residencia #medios .video-wrap:hover .video-play-btn{background:#080808bb}
+.residencia #medios .video-wrap img{object-position:center 70%}
+@media(hover:hover){
+ .reportaje:hover img{transform:scale(1.035)}
+ .reportaje:hover span{background:rgba(0,0,0,.8)}
+}
+@media(max-width:1200px){
+ .residencia .ambientes{grid-template-columns:1.18fr 1fr}
+ .residencia .datosVenta{gap:6vw}
+ .residencia .datosVenta h2{font-size:3.35vw}
+}
+@media(min-width:761px) and (max-width:1000px){
+ .residencia .ambientes{grid-template-columns:1fr 1fr;column-gap:28px}
+ .residencia .datosVenta{grid-template-columns:1.13fr 1fr;column-gap:32px}
+ .residencia .copy{font-size:.96rem}
+ .datosVenta .venta dl>div{font-size:.88rem}
+ .datosVenta .amen li{font-size:.8rem}
+ .detalleParque{grid-template-columns:1fr 1fr}
+ .residencia h2{font-size:3.7vw}
+}
+@media(max-width:760px){
+ .residencia .ambientes,.residencia .detalleParque,.residencia .datosVenta{display:grid;grid-template-columns:1fr;gap:22px}
+ .residencia .ambientes{grid-template-areas:'texto' 'escalera' 'comedor';row-gap:10px}
+ .residencia .relato{padding-bottom:14px}
+ .escalera{aspect-ratio:1.22}
+ .residencia .datosVenta{gap:46px}
+ .residencia h2,.residencia .datosVenta h2{font-size:clamp(32px,6.7vw,42px);text-wrap:balance}
+ .residencia .detalleParque{gap:18px;margin-bottom:24px}
+ .vistas{grid-template-columns:1fr}
+ .reportaje.piscina{aspect-ratio:1.75}
+ .reportaje span{bottom:12px;right:12px}
+ .datosVenta .venta dl>div{font-size:.91rem;column-gap:10px}
+ .residencia #medios .video-wrap{max-height:none}
+}
 
-    /* FOOTER */
-    footer { background:var(--negro); color:rgba(240,237,232,.5); padding:2rem; text-align:center; font-size:.72rem; border-top:1px solid #2a2a2a; }
-    footer a { color:var(--gold); }
 
-    /* MODAL */
-    .modal-galeria { display:none; position:fixed; inset:0; background:rgba(0,0,0,.97); z-index:999; align-items:center; justify-content:center; }
-    .modal-galeria.abierto { display:flex; }
-    .modal-galeria img { max-width:92vw; max-height:88vh; object-fit:contain; }
-    .modal-cerrar { position:absolute; top:1.5rem; right:1.5rem; background:none; border:none; color:#fff; font-size:2rem; cursor:pointer; }
-    .modal-nav { position:absolute; top:50%; transform:translateY(-50%); background:rgba(255,255,255,.08); border:none; color:#fff; font-size:2rem; cursor:pointer; padding:1rem; transition:background .2s; }
-    .modal-nav:hover { background:rgba(201,168,76,.2); }
-    .modal-prev { left:1rem; }
-    .modal-next { right:1rem; }
+/* Variante de papel blanco. La fotografía, el mapa y el video conservan su color. */
+html[data-plantilla="blanca"] .residencia,
+html[data-plantilla="blanca"] .residencia .portada,
+html[data-plantilla="blanca"] .serieFotos{background:var(--bg);color:var(--text)}
+html[data-plantilla="blanca"] :is(a,button,input,textarea,select):focus-visible{outline-color:var(--focoMenu,var(--gold-light))}
+html[data-plantilla="blanca"] #nav.sobreCasa:not(.scrolled) :focus-visible,
+html[data-plantilla="blanca"] .vistaCasa :focus-visible{outline-color:white}
+html[data-plantilla="blanca"] :is(.nav-cta,.action:not(.alternate),.card-badge.badge-venta),
+html[data-plantilla="blanca"] #contacto .btn-submit{color:#080808}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-links.open{background:var(--cabecera)}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-links.open .nav-link{color:var(--tintaMenu)!important}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-links.open .nav-link.active{font-weight:600;color:var(--activoMenu)!important}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-links.open :focus-visible{outline-color:var(--focoMenu)}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-burger.open span{background:var(--negro)}
+html[data-plantilla="blanca"] #nav.sobreCasa .nav-mob-header-logo{filter:brightness(0)}
+html[data-plantilla="blanca"] .serieFotos :is(.prev,.next){color:var(--negro)}
+html[data-plantilla="blanca"] .serieFotos :is(.prev,.next):hover{color:var(--oroTinta)}
+html[data-plantilla="blanca"] .miniaturas button{background:#fff}
+html[data-plantilla="blanca"] .miniaturas button:not([aria-pressed=true],:hover,:focus-visible) img{opacity:.78}
+html[data-plantilla="blanca"] .miniaturas button[aria-pressed=true]::after,
+html[data-plantilla="blanca"] .tituloFoto .operacion::before{background:var(--negro)}
+html[data-plantilla="blanca"] .residencia :is(.operacion,.keydata dt,.money small){color:var(--negro)}
+html[data-plantilla="blanca"] .residencia .franja{border-color:var(--negro)}
+html[data-plantilla="blanca"] .residencia .exteriores{border-color:var(--negro)}
+html[data-plantilla="blanca"] .residencia :is(.money,.card-precio,.fold,.contactName small,.textBtn:hover,.textBtn:focus-visible){color:var(--oroTinta)}
+html[data-plantilla="blanca"] #ficha .copy{color:var(--t)}
+html[data-plantilla="blanca"] .residencia :is(.ref,.hint,.card-ubicacion){color:var(--dim)}
+html[data-plantilla="blanca"] .residencia :is(.band,#contacto){background:var(--surface2)}
+html[data-plantilla="blanca"] .residencia .action.alternate{border-color:var(--negro);color:var(--negro)}
+html[data-plantilla="blanca"] .residencia .action.alternate:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--negro);color:#fff}
+html[data-plantilla="blanca"] #locationBlock :is(.prop-mapa,#mapaPropiedad,#mapaPropiedad2){background:#efefed}
+/* Los dos accesos a la consulta presentan el mismo mensaje en la misma paleta. */
+html[data-plantilla="blanca"] #contacto .ig-form label{color:var(--text)}
+html[data-plantilla="blanca"] #contacto .ig-form small{color:var(--dim)}
+html[data-plantilla="blanca"] :is(#contacto,#bcPanel) :is(input,textarea){
+ background:#fff;color:var(--text);border-color:#76746e;caret-color:#111;
+}
+html[data-plantilla="blanca"] :is(#contacto,#bcPanel) :is(input,textarea)::placeholder{color:#625f59;opacity:1}
+html[data-plantilla="blanca"] :is(#contacto,#bcPanel) :is(input,textarea):focus-visible{border-color:#161614;outline:2px solid var(--focoMenu);outline-offset:2px}
+html[data-plantilla="blanca"] :is(#contacto,#bcPanel) [aria-invalid=true]{border-color:#9c2d20}
+html[data-plantilla="blanca"] :is(#contacto,#bcPanel) .error-campo{color:#9c2d20}
+html[data-plantilla="blanca"] #bcPanel .bc-eyebrow{color:var(--oroTinta)}
+html[data-plantilla="blanca"] #bcPanel .bc-cerrar:focus-visible{outline-color:var(--focoMenu)}
+@media(max-width:760px){
+ html[data-plantilla="blanca"] body:has(#nav.sobreCasa.scrolled) #bcHost:not(.sobrePie)::before{background:#fff!important;border-top-color:var(--line)!important}
+}
+html[data-plantilla="blanca"] .brothers .card-propiedad{background:var(--bg);box-shadow:inset 0 0 0 1px var(--stroke)}
+html[data-plantilla="blanca"] .brothers .card-propiedad:hover{box-shadow:inset 0 0 0 1px var(--negro)}
+/* Galería y documentos. */
+html[data-plantilla="blanca"] :is(#photos,#preview,#feedback){background:var(--bg);color:var(--text);border-color:var(--stroke)}
+html[data-plantilla="blanca"] #photos button.icon,
+html[data-plantilla="blanca"] #preview header button{background:#fff;border-color:#262522;color:#161616}
+html[data-plantilla="blanca"] #photos button.icon:hover,
+html[data-plantilla="blanca"] #preview header button:hover{background:#111;color:#fff}
+html[data-plantilla="blanca"] #strip button[aria-pressed=true]{outline-color:var(--negro)}
+html[data-plantilla="blanca"] #preview .scope{color:var(--dim)}
+html[data-plantilla="blanca"] #photos button:focus-visible,
+html[data-plantilla="blanca"] #preview :focus-visible{outline-color:var(--focoMenu)}
 
-    @media print {
-      #nav,.modal-galeria,.e-sidebar,.p-content-wrap .e-sidebar,.carrusel-miniaturas,footer,#cur { display:none!important; }
-      body { background:white!important; }
-      .p-hero { height:400px!important; }
-    }
+:root[data-regla="sur"]{--papel:#fff;--tinta:#080808;--acento:#c9a84c}
+/* 60. Papel de la ficha y del menú. */
+:root[data-regla] :is(#nav,.residencia,#bcHost,#photos,#preview,#feedback){
+ --bg:var(--papel);--surface:var(--papel);--surface2:color-mix(in srgb,var(--papel) 96%,var(--tinta));
+ --text:var(--tinta);--negro:var(--tinta);--warm:var(--tinta);--oroTinta:var(--tinta);
+ --t:color-mix(in srgb,var(--tinta) 88%,var(--papel));--dim:color-mix(in srgb,var(--tinta) 72%,var(--papel));--muted:var(--dim);
+ --line:color-mix(in srgb,var(--tinta) 32%,transparent);--stroke:color-mix(in srgb,var(--tinta) 25%,transparent);
+ --cabecera:var(--papel);--activoMenu:var(--tinta);--tintaMenu:var(--tinta);--focoMenu:var(--tinta);
+ --gold:var(--tinta);--gold-light:var(--tinta)
+}
+html[data-regla] .miniaturas button,html[data-regla] :is(#contacto,#bcPanel) :is(input,textarea){
+ background:var(--papel);color:var(--tinta)
+}
+html[data-regla] .residencia :is(.textBtn,.fold,.videoLink):hover{text-decoration:underline;text-underline-offset:5px}
+html[data-regla] #nav.sobreCasa.scrolled .nav-cta,
+html[data-regla] #nav.sobreCasa .nav-links.open .nav-cta,
+html[data-regla] .residencia #visita{
+ background:transparent;color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta);text-shadow:none
+}
+html[data-regla] #nav.sobreCasa.scrolled .nav-cta:is(:hover,:focus-visible),
+html[data-regla] #nav.sobreCasa .nav-links.open .nav-cta:is(:hover,:focus-visible),
+html[data-regla] .residencia #visita:is(:hover,:focus-visible){
+ color:var(--papel);background:var(--tinta)
+}
+/* 30. La tinta organiza la lectura y agrupa las medidas en el mismo lugar. */
+html[data-regla] .residencia .franja{
+ position:relative;isolation:isolate;color:var(--papel);border-color:var(--tinta);
+ --line:color-mix(in srgb,var(--papel) 29%,transparent)
+}
+html[data-regla] .residencia .franja::before{
+ content:"";position:absolute;z-index:-1;inset-block:-1px;left:50%;width:100vw;
+ transform:translateX(-50%);background:var(--tinta);pointer-events:none
+}
+html[data-regla] .residencia .franja .keydata :is(dt,dd){color:var(--papel)}
+html[data-regla] .residencia #medios,html[data-regla] #photos{
+ background:var(--tinta);color:var(--papel);--focoMenu:var(--papel)
+}
+html[data-regla] #photos button.icon{background:transparent;border-color:var(--papel);color:var(--papel)}
+html[data-regla] #photos button.icon:hover{background:var(--papel);color:var(--tinta)}
+html[data-regla] #medios :is(.mediahead,.action.alternate){color:var(--papel);border-color:var(--papel)}
+html[data-regla] #medios .action.alternate:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--papel);color:var(--tinta)}
+html[data-regla] .residencia .card-badge.badge-venta,
+html[data-regla] #preview .links :is(a,button){background:var(--tinta);color:var(--papel)}
+html[data-regla] #preview header button{background:var(--papel);color:var(--tinta)}
+html[data-regla] #preview header button:hover{background:var(--tinta);color:var(--papel)}
+html[data-regla] #preview .links :is(a,button):hover{background:var(--papel);color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta)}
+/* El botón conserva el anclaje de la web y el dorado de Contacto en las dos fichas. */
+#bcHost #bcBtn{
+ background:var(--acento,var(--gold));color:#080808;border-color:transparent;
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
+#bcHost #bcBtn:hover{box-shadow:0 3px 14px #08080845,0 0 0 2px #08080866}
+html[data-regla] #bcHost #bcBtn:not(:hover,:focus-visible){box-shadow:0 3px 14px #0a0a0a26,0 0 0 1px #0a0a0a22}
+html[data-regla] #contacto .ig-form .btn-submit,
+html[data-regla] #bcPanel .bc-submit{
+ background:var(--acento);color:var(--tinta);border-color:transparent
+}
+html[data-regla] #contacto .ig-form .btn-submit:is(:hover,:focus-visible),
+html[data-regla] #bcPanel .bc-submit:is(:hover,:focus-visible){
+ background:color-mix(in srgb,var(--acento) 84%,var(--papel));color:var(--tinta)
+}
+html[data-regla] #bcHost #bcBtn:focus-visible{outline:2px solid var(--tinta);box-shadow:0 0 0 5px var(--papel)}
+html[data-regla] .miniaturas button[aria-pressed=true]::after{background:var(--acento)}
+html[data-regla] #photos #strip button[aria-pressed=true]{outline-color:var(--acento)}
+html[data-regla] .residencia .money,html[data-regla] .residencia .card-precio{color:var(--tinta)}
+/* Dorado del acento ajustado para la cifra grande sobre blanco. */
+html[data-regla="sur"] .residencia .tituloFoto .money{
+ color:var(--acento);color:color-mix(in srgb,var(--acento) 82%,var(--tinta))
+}
+@media(max-width:760px){
+ html[data-regla] body:has(#nav.sobreCasa.scrolled) #bcHost:not(.sobrePie)::before{background:var(--papel)!important}
+}
+
+/* No quedan dos envíos activos destacados cuando el formulario está abierto. */
+html[data-regla] body.bc-abierto #contacto .ig-form .btn-submit{
+ background:var(--tinta);color:var(--papel)
+}
+html[data-regla] #nav.sobreCasa .nav-links.open .nav-cta{
+ background:var(--acento);color:var(--tinta);box-shadow:none
+}
+html[data-regla] #nav.sobreCasa .nav-links.open .nav-cta:is(:hover,:focus-visible){
+ background:color-mix(in srgb,var(--acento) 84%,var(--papel));color:var(--tinta)
+}
+
+[hidden]{display:none!important}
+html{scroll-behavior:auto!important;overflow-anchor:none}
+#feedback{font:500 14px/1.5 Montserrat,sans-serif;position:fixed;max-width:min(450px,92vw);z-index:29000;bottom:100px;left:50%;transform:translateX(-50%);padding:14px 22px;color:#f0ede8;background:#242424;border:1px solid #fff5;box-shadow:0 5px 24px #0004}
+#preview{width:min(500px,93vw);max-height:90dvh;max-width:100%;margin:auto;padding:24px;color:#f0ede8;background:#111;border:1px solid #444;font:400 15px/1.6 Montserrat,sans-serif;overflow:auto}
+#preview header{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+#preview h2{font:500 1.36rem/1.3 Montserrat,sans-serif;text-align:left}
+#preview::backdrop,#photos::backdrop{background:rgba(0,0,0,.76)}
+#preview button,#preview a{font:600 13px/1.3 Montserrat,sans-serif;min-height:44px;padding:0 16px;border-radius:50px;background:#c9a84c;color:#080808;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-align:center;text-decoration:none;border:0}
+#preview header button,#photos button.icon{width:44px;height:44px;display:grid;place-items:center;background:#111b;color:#f0ede8;border:1px solid #ffffff91;border-radius:50%;flex:none;padding:0;cursor:pointer;font-size:22px}
+#preview button:hover,#preview a:hover{background:#e8c97a;color:#080808}
+#preview p{margin-bottom:18px;white-space:pre-line;overflow-wrap:anywhere}
+#preview .links{display:flex;gap:12px;flex-wrap:wrap}
+#preview .scope{font-size:.78rem;color:#c4c1ba;line-height:1.6;margin:14px 0 0}
+#preview.pdf{width:min(1030px,96vw);height:94dvh;max-height:94dvh;padding:12px 18px}
+#preview iframe{height:calc(100% - 124px);width:100%;border:none;display:block;background:#282828;margin-bottom:14px}
+#preview.pdf header{margin-bottom:10px}
+.aviso-form{font:500 13px/1.5 Montserrat,sans-serif;margin-top:10px;color:inherit}
+.error-campo{display:block;margin-top:6px;font:500 13px/1.45 Montserrat,sans-serif;color:#ffbaa4;text-transform:none;letter-spacing:0}
+#photos{margin:auto;max-width:none;max-height:none;inset:0;width:100%;height:100dvh;background:#080808;color:#f0ede8;border:none;overflow:hidden;padding:14px 22px;grid-template-rows:auto minmax(0,1fr) auto;gap:13px}
+#photos[open]{display:grid}
+#photos header{display:flex;align-items:center;gap:18px;justify-content:space-between;font-size:.92rem}
+#photos header strong{line-height:1.35;font-weight:500;flex:1}
+#photos header span{font-size:.92rem;font-variant-numeric:tabular-nums}
+#zoom{display:flex;justify-content:center;align-items:center;position:relative;min-height:0;touch-action:pan-y pinch-zoom}
+#zoom img{height:100%;width:calc(100% - 110px);object-fit:contain;user-select:none;-webkit-user-drag:none}
+#zoom button{position:absolute;top:50%;transform:translateY(-50%)}
+#zoom .previous{left:0}#zoom .forward{right:0}
+#photos button.icon:hover{color:#080808;background:#f0ede8}
+#strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:4px;margin-inline:auto;max-width:100%}
+#strip button{width:84px;height:58px;flex:none;opacity:.55}
+#strip img{width:100%;height:100%;object-fit:cover}
+#strip button[aria-pressed=true]{outline:2px solid #f0ede8;outline-offset:1px;opacity:1}
+#strip button:hover{opacity:1}
+#photos button:focus-visible,#preview :focus-visible{outline:2px solid #e8c97a;outline-offset:2px}
+@media(max-width:700px){
+ #photos{padding:11px 12px 22px}
+ #photos header{font-size:.81rem;gap:10px}
+ #zoom{padding-bottom:54px}
+ #zoom img{width:100%}
+ #zoom button{top:auto;bottom:0;transform:none}
+ #zoom .previous{left:calc(50% - 60px)}#zoom .forward{right:calc(50% - 60px)}
+ #strip button{width:66px;height:46px}
+ #preview.pdf{padding:10px}
+ #preview h2{font-size:1.1rem}
+}
+
+#mapaPropiedad,#mapaPropiedad2{position:relative;isolation:isolate}
+
+
+#estadoFicha{padding:calc(var(--navH) + 14vh) var(--edge) 15vh;min-height:73svh}
+#estadoFicha p{margin:24px 0}
+#estadoFicha a{text-decoration:underline;text-underline-offset:5px}
+body:has(#ficha[hidden]) #bcHost{display:none}
+#ficha [hidden],#estadoFicha[hidden],#ficha[hidden]{display:none!important}
+#medios .tour360-wrap>.tour-ampliar{position:absolute;background:#101010ba;color:#fff;border:1px solid #fff9;cursor:pointer}
+body:has(#ficha[hidden]) #pie{visibility:hidden}
+#medios .tour360-wrap.foto-ampliada{position:fixed;inset:0;z-index:10000;height:100dvh}
+#medios .tour360-wrap:is(.foto-ampliada,:fullscreen) > [id$="Viewer"]{height:100%!important}
+#medios .tour360-wrap>.tour-ampliar{z-index:8}
+html:has(.foto-ampliada){overflow:hidden}
+#medios .video-wrap:focus-visible{outline-color:#fff}
+#medios .video-play-btn{color:var(--bg)}
+#medios .matterport{width:100%;height:min(70dvh,700px);border:none}
+#medios [id$="Bloque"] > .tour360-wrap:first-child,#locationBlock .prop-mapa{display:block}
+#ficha #contacto,#recorrido,#ubicacion,#presentacionCasa,.serieFotos{scroll-margin-top:calc(var(--navH) + var(--qa-height,0px) + 16px)}
+@media(max-width:760px){
+ body:has(#sp-staging-badge) .portada #openMain{height:calc(100dvh - var(--qa-height))}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
   </style>
-<!-- Meta Pixel — Sur Patagonian -->
 <script>
+if (location.hostname !== 'staging.surpatagonian.com') {
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
 n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
 n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
@@ -335,16 +1061,13 @@ t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
 document,'script','https://connect.facebook.net/en_US/fbevents.js');
 fbq('init','1796815921513415');
 fbq('track','PageView');
+}
 </script>
 </head>
 <body>
-
-<div id="cur"></div>
-
-<!-- NAV -->
 <nav id="nav">
   <a href="index.html" class="nav-logo">
-    <picture><source srcset="logohorizontalnegro.webp" type="image/webp"><img src="logohorizontalnegro.png" alt="Sur Patagonian"></picture>
+    <picture><source srcset="logohorizontal.webp" type="image/webp"><img src="logohorizontal.png" alt="Sur Patagonian"></picture>
   </a>
   <div class="nav-links" id="navLinks">
     <picture><source srcset="picos.webp" type="image/webp"><img src="picos.png" class="nav-mob-header-logo" alt="Sur Patagonian"></picture>
@@ -353,381 +1076,71 @@ fbq('track','PageView');
     <a href="proyectos.html" class="nav-link">Proyectos</a>
     <a href="servicios.html" class="nav-link">Servicios</a>
     <div class="nav-sep"></div>
-    <a href="index.html#contacto" class="nav-cta">Contacto</a>
+    <a href="#contacto" class="nav-cta">Contacto</a>
     <button class="nav-close" id="navClose" aria-label="Cerrar menú">✕</button>
   </div>
   <button class="nav-burger" id="navBurger"><span></span><span></span><span></span></button>
 </nav>
 
-<!-- CARGANDO -->
-<div id="estadoCargando">
-  <div class="spinner-claro"></div>
-  <p style="font-size:.8rem;color:var(--gris);">Cargando propiedad...</p>
+<div id="estadoFicha" role="status">
+  <p>Cargando propiedad…</p>
+  <noscript>Activá JavaScript para ver la ficha.</noscript>
 </div>
-
-<!-- ═══════════════════════════════════════
-     TEMPLATE ESTÁNDAR
-═══════════════════════════════════════ -->
-<div id="tplEstandar" style="display:none;">
-
-  <!-- Carrusel -->
-  <div class="carrusel-wrap" style="padding-top:70px;" id="eCarruselWrap">
-    <div class="carrusel-principal" id="eGaleria">
-      <button class="carrusel-btn carrusel-prev" id="ePrev">‹</button>
-      <img id="eImgPrincipal" src="" alt="" />
-      <button class="carrusel-btn carrusel-next" id="eNext">›</button>
-      <div class="carrusel-contador"><span id="eIdx">1</span> / <span id="eTotal">1</span></div>
-    </div>
-    <div class="carrusel-miniaturas" id="eMiniaturas"></div>
+<div id="ficha" hidden></div>
+<footer id="pie" class="ig-foot">
+  <div class="ig-ftop">
+    <div class="ig-brand"><picture><source srcset="logohorizontal.webp" type="image/webp"><img src="logohorizontal.png" alt="Sur Patagonian · Red Inmobiliaria"></picture>
+      <p>Propiedades y desarrollos exclusivos en los paisajes más extraordinarios de la Patagonia argentina.</p></div>
+    <div><h3 class="ig-mini">Navegación</h3>
+      <div class="ig-navsite"><a href="index.html">Inicio</a><a href="propiedades.html">Propiedades</a><a href="proyectos.html">Proyectos</a><a href="servicios.html">Servicios</a><a href="#contacto">Contacto</a><a href="colaboradores/login.html">Colaboradores</a></div></div>
+    <div><h3 class="ig-mini">Contacto</h3><div class="ig-d"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.400-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i>El Bolsón, Río Negro, Argentina</div><div class="ig-d"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/></svg></i><a href="tel:+5492944791799">+54 9 294 479 1799</a></div><div class="ig-d"><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z"/><path d="M3 7l9 6 9-6"/></svg></i><span>contacto@surpatagonian.<wbr>com</span></div></div>
   </div>
-
-  <!-- Contenido -->
-  <div class="e-wrap">
-    <div>
-      <p class="e-breadcrumb" id="eBreadcrumb">—</p>
-      <p class="e-public-ref" id="ePublicRef" style="display:none;"></p>
-      <h1 class="e-titulo" id="eTitulo"></h1>
-      <p class="e-ubicacion" id="eUbicacion">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        —
-      </p>
-      <div class="e-precio" id="ePrecio"></div>
-      <div class="e-precio-sub" id="ePrecioSub"></div>
-
-      <!-- Specs -->
-      <div class="specs-row" id="eSpecs"></div>
-
-      <!-- Amenidades -->
-      <div id="eAmenBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Comodidades</span></div>
-        <div class="amenidades-grid" id="eAmenidades"></div>
-      </div>
-
-      <!-- Descripcion -->
-      <div style="margin-bottom:.8rem;"><span class="sh">Descripción</span></div>
-      <div class="prop-desc" id="eDescripcion"></div>
-
-      <!-- Video -->
-      <div id="eVideoBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Video</span></div>
-        <div class="prop-video">
-          <div class="video-wrap" id="eVideoWrap">
-            <img class="video-thumb" id="eVideoThumb" src="" alt="Video" />
-            <div class="video-play-btn"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tour Matterport estándar -->
-      <div id="eMatterportBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Recorrido 3D</span></div>
-        <iframe id="eMatterportViewer" src="" width="100%" height="480"
-          frameborder="0" allowfullscreen allow="xr-spatial-tracking"
-          style="border-radius:12px; border:none; display:block;"></iframe>
-      </div>
-
-      <!-- Tour 360° interior (multi-escena) -->
-      <div id="eTour360Bloque" style="display:none; margin-bottom:2.5rem;" data-anchor="tour-interior">
-        <div style="margin-bottom:.8rem;"><span class="sh">Recorrido interior 360°</span></div>
-        <div class="tour360-wrap" id="eTour360Wrap">
-          <div id="eTour360Viewer" style="width:100%; height:420px;"></div>
-          <img class="tour360-logo" src="logohorizontal.png" alt="Sur Patagonian" />
-        </div>
-      </div>
-
-      <!-- Foto 360° estándar (panorama única, entorno/exterior) -->
-      <div id="eFoto360Bloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Foto 360°</span></div>
-        <div class="tour360-wrap">
-          <div id="eFoto360Viewer" style="width:100%; height:420px;"></div>
-          <img class="tour360-logo" src="logohorizontal.png" alt="Sur Patagonian" />
-        </div>
-      </div>
-
-      <!-- Mapa -->
-      <div id="eMapaBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Ubicación</span></div>
-        <div class="prop-mapa">
-          <div id="mapaPropiedad"></div>
-          <a id="eMapaLink" href="#" target="_blank" class="mapa-link">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            Ver en Google Maps
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- SIDEBAR estándar -->
-    <div class="e-sidebar">
-      <div class="sidebar-precio">
-        <div class="sidebar-precio-num" id="eSidePrecio"></div>
-        <div class="sidebar-precio-sub" id="eSidePrecioSub"></div>
-      </div>
-      <div class="asesor-card">
-        <div class="asesor-foto-ph">
-          <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        </div>
-        <div class="asesor-nombre">Mariana Ayelén García</div>
-        <div class="asesor-cargo">Martillera · Corredora Pública</div>
-        <a id="eBtnWsp" href="#" target="_blank" class="btn-wsp">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.964-1.405A9.956 9.956 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a7.946 7.946 0 01-4.031-1.09l-.29-.172-2.947.835.797-2.877-.189-.295A7.962 7.962 0 014 12c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8z"/></svg>
-          Consultar por WhatsApp
-        </a>
-      </div>
-      <div class="sidebar-acciones">
-        <a id="eBtnCompartir" href="#" target="_blank" class="btn-accion">
-          <svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
-          Compartir
-        </a>
-        <button type="button" class="btn-accion btn-ficha-pdf">
-          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 12l-4-4m4 4l4-4M3 21h18"/></svg>
-          <span class="btn-ficha-pdf-txt">PDF</span>
-        </button>
-      </div>
-      <div class="form-card">
-        <div class="form-title">Consultar propiedad</div>
-        <div id="eAlerta"></div>
-        <form id="eForm">
-          <div class="f-grupo"><label>Nombre</label><input type="text" id="eNombre" placeholder="Tu nombre" required /></div>
-          <div class="f-grupo"><label>Email</label><input type="email" id="eEmail" placeholder="tu@email.com" required /></div>
-          <div class="f-grupo"><label>Teléfono</label><input type="tel" id="eTelefono" placeholder="+54 9..." /></div>
-          <div class="f-grupo"><label>Mensaje</label><textarea id="eMensaje" rows="3"></textarea></div>
-          <button type="submit" class="btn-enviar">Enviar consulta</button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════
-     TEMPLATE PREMIUM
-═══════════════════════════════════════ -->
-<div id="tplPremium" style="display:none;">
-
-  <!-- Hero -->
-  <div class="p-hero" id="pHero">
-    <img class="p-hero-img" id="pHeroImg" src="" alt="" />
-    <div class="p-hero-overlay"></div>
-    <div class="p-hero-content">
-      <p class="p-hero-sub" id="pHeroSub">—</p>
-      <p class="p-public-ref" id="pPublicRef" style="display:none;"></p>
-      <h2 class="p-hero-titulo" id="pHeroTitulo"></h2><!-- h2 intencional: el h1 canónico está en #estandar; solo uno es visible a la vez -->
-      <div class="p-hero-precio" id="pHeroPrecio"></div>
-    </div>
-    <div class="p-scroll-indicator">Scroll</div>
-  </div>
-
-  <!-- Specs -->
-  <div class="p-specs-section">
-    <div class="p-specs-inner">
-      <div class="p-specs-label">Características</div>
-      <div class="p-specs-row" id="pSpecs"></div>
-    </div>
-  </div>
-
-  <!-- Amenidades -->
-  <div class="p-amenidades-section" id="pAmenBloque" style="display:none;">
-    <div class="p-amenidades-inner">
-      <div class="p-amen-label">Comodidades</div>
-      <div class="p-amen-grid" id="pAmenidades"></div>
-    </div>
-  </div>
-
-  <!-- Separador -->
-  <div style="height:1px; background:var(--borde); margin:0 2rem;"></div>
-
-  <!-- Descripción + Sidebar -->
-  <div class="p-content-wrap">
-    <div>
-      <div style="margin-bottom:.8rem;"><span class="sh">Descripción</span></div>
-      <div class="prop-desc" id="pDescripcion"></div>
-
-      <!-- Video -->
-      <div id="pVideoBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Video</span></div>
-        <div class="prop-video">
-          <div class="video-wrap" id="pVideoWrap">
-            <img class="video-thumb" id="pVideoThumb" src="" alt="Video" />
-            <div class="video-play-btn"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tour Matterport premium -->
-      <div id="pMatterportBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Recorrido 3D</span></div>
-        <iframe id="pMatterportViewer" src="" width="100%" height="480"
-          frameborder="0" allowfullscreen allow="xr-spatial-tracking"
-          style="border-radius:12px; border:none; display:block;"></iframe>
-      </div>
-
-      <!-- Tour 360° interior premium (multi-escena) -->
-      <div id="pTour360Bloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Recorrido interior 360°</span></div>
-        <div class="tour360-wrap">
-          <div id="pTour360Viewer" style="width:100%; height:420px;"></div>
-          <img class="tour360-logo" src="logohorizontal.png" alt="Sur Patagonian" />
-        </div>
-      </div>
-
-      <!-- Foto 360° premium (panorama única, entorno/exterior) -->
-      <div id="pFoto360Bloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Foto 360°</span></div>
-        <div class="tour360-wrap">
-          <div id="pFoto360Viewer" style="width:100%; height:420px;"></div>
-          <img class="tour360-logo" src="logohorizontal.png" alt="Sur Patagonian" />
-        </div>
-      </div>
-
-      <!-- Mapa -->
-      <div id="pMapaBloque" style="display:none; margin-bottom:2.5rem;">
-        <div style="margin-bottom:.8rem;"><span class="sh">Ubicación</span></div>
-        <div class="prop-mapa">
-          <div id="mapaPropiedad2"></div>
-          <a id="pMapaLink" href="#" target="_blank" class="mapa-link">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            Ver en Google Maps
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- SIDEBAR premium -->
-    <div class="e-sidebar">
-      <div class="sidebar-precio">
-        <div class="sidebar-precio-num" id="pSidePrecio"></div>
-        <div class="sidebar-precio-sub" id="pSidePrecioSub"></div>
-      </div>
-      <div class="asesor-card">
-        <div class="asesor-foto-ph">
-          <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        </div>
-        <div class="asesor-nombre">Mariana Ayelén García</div>
-        <div class="asesor-cargo">Martillera · Corredora Pública</div>
-        <a id="pBtnWsp" href="#" target="_blank" class="btn-wsp">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.964-1.405A9.956 9.956 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a7.946 7.946 0 01-4.031-1.09l-.29-.172-2.947.835.797-2.877-.189-.295A7.962 7.962 0 014 12c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8z"/></svg>
-          Consultar por WhatsApp
-        </a>
-      </div>
-      <div class="sidebar-acciones">
-        <a id="pBtnCompartir" href="#" target="_blank" class="btn-accion">
-          <svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
-          Compartir
-        </a>
-        <button type="button" class="btn-accion btn-ficha-pdf">
-          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 12l-4-4m4 4l4-4M3 21h18"/></svg>
-          <span class="btn-ficha-pdf-txt">PDF</span>
-        </button>
-      </div>
-      <div class="form-card">
-        <div class="form-title">Consultar propiedad</div>
-        <div id="pAlerta"></div>
-        <form id="pForm">
-          <div class="f-grupo"><label>Nombre</label><input type="text" id="pNombre" placeholder="Tu nombre" required /></div>
-          <div class="f-grupo"><label>Email</label><input type="email" id="pEmail" placeholder="tu@email.com" required /></div>
-          <div class="f-grupo"><label>Teléfono</label><input type="tel" id="pTelefono" placeholder="+54 9..." /></div>
-          <div class="f-grupo"><label>Mensaje</label><textarea id="pMensaje" rows="3"></textarea></div>
-          <button type="submit" class="btn-enviar">Enviar consulta</button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Galería carrusel premium -->
-  <div class="p-galeria-section">
-    <div class="p-galeria-label">Galería</div>
-    <div class="carrusel-wrap">
-      <div class="carrusel-principal" id="pGaleria">
-        <button class="carrusel-btn carrusel-prev" id="pPrev">‹</button>
-        <img id="pImgPrincipal" src="" alt="" />
-        <button class="carrusel-btn carrusel-next" id="pNext">›</button>
-        <div class="carrusel-contador"><span id="pIdx">1</span> / <span id="pTotal">1</span></div>
-      </div>
-      <div class="carrusel-miniaturas" id="pMiniaturas"></div>
-    </div>
-  </div>
-
-  <!-- Relacionadas -->
-  <div class="relacionadas-section" id="pRelacionadas" style="display:none;">
-    <div class="relacionadas-inner">
-      <div class="relacionadas-titulo">También puede interesarte</div>
-      <div class="relacionadas-sub">Otras propiedades seleccionadas</div>
-      <div class="relacionadas-grid" id="pRelGrid"></div>
-    </div>
-  </div>
-</div>
-
-<!-- NO ENCONTRADA -->
-<div id="noEncontrado" style="display:none; padding:12rem 0; text-align:center;">
-  <h2 style="font-family:'Cormorant Garamond',serif; font-weight:300; color:var(--gris); margin-bottom:2rem;">Propiedad no encontrada</h2>
-  <a href="propiedades.html" style="display:inline-block; padding:.8rem 2rem; background:var(--negro); color:var(--bg); font-size:.7rem; letter-spacing:.15em; text-transform:uppercase;">Ver todas las propiedades</a>
-</div>
-
-<!-- MODAL GALERÍA -->
-<div class="modal-galeria" id="modalGaleria">
-  <button class="modal-cerrar" id="modalCerrar">✕</button>
-  <button class="modal-nav modal-prev" id="modalPrev">‹</button>
-  <img id="modalImg" src="" alt="" />
-  <button class="modal-nav modal-next" id="modalNext">›</button>
-</div>
-
-<!-- FOOTER -->
-<footer>
-  <span>© 2026 Sur Patagonian Red Inmobiliaria.</span>
-  &nbsp;·&nbsp;
-  <a href="propiedades.html">← Volver a propiedades</a>
+  <div class="ig-legal"><p><strong>Mariana Ayelén García</strong> <span>Martillera y Corredora Pública</span></p><p>Mat. 271-RP-18 · F°350 T°II</p></div>
+  <p class="ig-notice">La disponibilidad y los precios publicados están sujetos a posibles modificaciones sin previo aviso.</p>
+  <div class="ig-sign"><span>© 2026 Sur Patagonian. Todos los derechos reservados.</span><span>Powered by Netin</span><span>Patagonia, Argentina</span></div>
 </footer>
+<dialog id="photos" aria-label="Galería de fotografías"><header><strong id="photoTitle"></strong><span id="position" aria-live="polite"></span><button type="button" class="close icon" aria-label="Cerrar galería">×</button></header>
+<div id="zoom"><img id="large" alt=""><button class="icon previous" aria-label="Foto anterior"></button><button class="icon forward" aria-label="Foto siguiente"></button></div>
+<div id="strip" role="group" aria-label="Miniaturas"></div></dialog>
+<dialog id="preview" aria-labelledby="popTitle"></dialog><div id="feedback" role="status" hidden></div>
 
 <script type="module">
-import { supabase, getRef, enviarContactoSeguro } from './js/config.js'
-import { crearTourInmersivo } from './js/tour-inmersivo.mjs?v=1'
-import { panoramaParaFicha, alMostrarVisor } from './js/panoramas-villa-turismo.mjs'
 
-// ── Tipografías desde site_config ────────────────────────────
-supabase.from('site_config').select('key, value')
-  .in('key', [
-    'font_titulos_premium', 'font_labels_premium',
-    'font_specs_val_premium', 'font_specs_lbl_premium', 'font_chips_premium',
-    'font_cuerpo',
-    'font_titulos_estandar', 'font_labels_estandar',
-    'font_specs_val_estandar', 'font_specs_lbl_estandar'
-  ])
-  .then(({ data }) => {
-    if (!data) return
-    const cfg = {}
-    data.forEach(r => cfg[r.key] = r.value)
-    // Premium: título hero
-    if (cfg.font_titulos_premium)
-      document.querySelectorAll('.p-hero-titulo').forEach(el => { el.style.fontFamily = `'${cfg.font_titulos_premium}', serif` })
-    // Premium: labels de sección (CARACTERÍSTICAS, COMODIDADES + Descripción/Video/Ubicación)
-    if (cfg.font_labels_premium)
-      document.querySelectorAll('.p-specs-label, .p-amen-label, #tplPremium .sh').forEach(el => { el.style.fontFamily = `'${cfg.font_labels_premium}', sans-serif` })
-    // Premium: números grandes de specs (6, 4, 700 m²)
-    if (cfg.font_specs_val_premium)
-      document.querySelectorAll('.p-spec-val').forEach(el => { el.style.fontFamily = `'${cfg.font_specs_val_premium}', sans-serif` })
-    // Premium: labels bajo los números (DORM., BAÑOS, etc.)
-    if (cfg.font_specs_lbl_premium)
-      document.querySelectorAll('.p-spec-lbl').forEach(el => { el.style.fontFamily = `'${cfg.font_specs_lbl_premium}', sans-serif` })
-    // Premium: chips de amenidades
-    if (cfg.font_chips_premium)
-      document.querySelectorAll('.p-amen-chip').forEach(el => { el.style.fontFamily = `'${cfg.font_chips_premium}', sans-serif` })
-    // Estándar: título
-    if (cfg.font_titulos_estandar)
-      document.querySelectorAll('.e-titulo').forEach(el => { el.style.fontFamily = `'${cfg.font_titulos_estandar}', sans-serif` })
-    // Estándar: labels (Comodidades, Descripción, Ubicación)
-    if (cfg.font_labels_estandar)
-      document.querySelectorAll('#tplEstandar .sh').forEach(el => { el.style.fontFamily = `'${cfg.font_labels_estandar}', sans-serif` })
-    // Estándar: números grandes de specs
-    if (cfg.font_specs_val_estandar)
-      document.querySelectorAll('.spec-val').forEach(el => { el.style.fontFamily = `'${cfg.font_specs_val_estandar}', sans-serif` })
-    // Estándar: labels bajo los números
-    if (cfg.font_specs_lbl_estandar)
-      document.querySelectorAll('.spec-lbl').forEach(el => { el.style.fontFamily = `'${cfg.font_specs_lbl_estandar}', sans-serif` })
-    // Ambas: texto descriptivo
-    if (cfg.font_cuerpo)
-      document.querySelectorAll('.prop-desc').forEach(el => { el.style.fontFamily = `'${cfg.font_cuerpo}', sans-serif` })
-  })
+import {supabase, SUPABASE_URL, PUBLIC_BASE_URL, PUBLIC_HOST, enviarContactoSeguro, buildPublicUrl} from './js/config.js'
+import {crearTourInmersivo} from './js/tour-inmersivo.mjs?v=1'
+import {panoramaParaFicha, alMostrarVisor} from './js/panoramas-villa-turismo.mjs'
+import './js/burbuja-contacto.js?v=2'
 
+// Nav scroll
+const navEl = document.getElementById('nav')
+function actualizarNav() { navEl.classList.toggle('scrolled', window.scrollY > 30) }
+actualizarNav()
+window.addEventListener('scroll', actualizarNav)
+const burger = document.getElementById('navBurger')
+const navLinks = document.getElementById('navLinks')
+burger.addEventListener('click', () => { burger.classList.toggle('open'); navLinks.classList.toggle('open') })
+const navClose = document.getElementById('navClose')
+if (navClose) navClose.addEventListener('click', () => { burger.classList.remove('open'); navLinks.classList.remove('open') })
+navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { burger.classList.remove('open'); navLinks.classList.remove('open') }))
+
+const nav=navEl, links=navLinks;
+function syncNav(){burger.setAttribute('aria-label',links.classList.contains('open')?'Cerrar menú de navegación':'Menú');burger.setAttribute('aria-expanded',String(links.classList.contains('open')));document.body.classList.toggle('menuOpen',links.classList.contains('open'))}
+burger.setAttribute('aria-label','Menú');burger.setAttribute('aria-controls','navLinks');nav.setAttribute('aria-label','Navegación principal');nav.querySelector('.active').setAttribute('aria-current','page');
+nav.addEventListener('click',syncNav);syncNav();
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && links.classList.contains('open')) {
+    id('navClose').click()
+    burger.focus()
+  }
+})
+document.addEventListener('contextmenu', event => { if (event.target.tagName === 'IMG') event.preventDefault() })
+document.addEventListener('dragstart', event => { if (event.target.tagName === 'IMG') event.preventDefault() })
+
+
+// Galería de la única propiedad activa en esta página.
+let imgs = []
+const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s)),id=s=>document.getElementById(s);
 const AMENIDADES = {
   // ── Servicios básicos ───────────────────────────────────────
   gas_natural:       { label:'Gas natural',            svg:'<path d="M12 2c-4 4-6 8-6 11a6 6 0 0012 0c0-3-2-7-6-11z"/>' },
@@ -859,137 +1272,80 @@ const AMENIDADES = {
   apto_mascotas:     { label:'Apto mascotas',          svg:'<circle cx="9" cy="7" r="4"/><path d="M17 11c0 4-2 6-5 6s-5-2-5-6"/>' },
 }
 
-// Nav scroll
-const navEl = document.getElementById('nav')
-function actualizarNav() { navEl.classList.toggle('scrolled', window.scrollY > 30) }
-actualizarNav()
-window.addEventListener('scroll', actualizarNav)
-const burger = document.getElementById('navBurger')
-const navLinks = document.getElementById('navLinks')
-burger.addEventListener('click', () => { burger.classList.toggle('open'); navLinks.classList.toggle('open') })
-const navClose = document.getElementById('navClose')
-if (navClose) navClose.addEventListener('click', () => { burger.classList.remove('open'); navLinks.classList.remove('open') })
-navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { burger.classList.remove('open'); navLinks.classList.remove('open') }))
-
-// Helpers
-let imgs = [], modalIdx = 0
-
-function formatPrecio(p) {
-  if (!p.precio) return 'Consultar precio'
-  return `${p.moneda || 'USD'} ${Number(p.precio).toLocaleString('es-AR')}`
-}
-function formatPrecioSub(p) {
-  return p.operacion !== 'venta' ? '/ mes' : ''
-}
-function buildBreadcrumb(p) {
-  const op = p.operacion === 'venta' ? 'Venta' : p.operacion === 'alquiler' ? 'Alquiler' : 'Temporario'
-  return [p.tipo?.charAt(0).toUpperCase() + p.tipo?.slice(1), op, p.ciudad, p.provincia].filter(Boolean).join(' · ')
-}
-function buildSpecs(p) {
-  const s = []
-  if (p.dormitorios)       s.push({ val: p.dormitorios,              lbl: 'Dorm.' })
-  if (p.banos)             s.push({ val: p.banos,                    lbl: 'Baños' })
-  if (p.superficie_cubierta) s.push({ val: p.superficie_cubierta + ' m²', lbl: 'Sup. cubierta' })
-  if (p.superficie_total)  s.push({ val: p.superficie_total + ' m²', lbl: 'Sup. total' })
-  if (p.antiguedad)        s.push({ val: p.antiguedad,               lbl: 'Antigüedad' })
-  if (p.condicion)         s.push({ val: p.condicion,                lbl: 'Condición' })
-  return s
-}
-function amenidadHTML(k, mode = 'grid') {
-  const info = AMENIDADES[k] || { label: k, svg: '<circle cx="12" cy="12" r="2"/>' }
-  if (mode === 'chip') {
-    return `<div class="p-amen-chip"><svg viewBox="0 0 24 24">${info.svg}</svg>${info.label}</div>`
+async function iniciarVisorOpcional(viewerId, iniciar) {
+  try {
+    await iniciar()
+  } catch {
+    document.getElementById(viewerId).textContent = 'No se pudo cargar esta vista 360°.'
   }
-  return `<div class="amenidad-item"><svg viewBox="0 0 24 24">${info.svg}</svg>${info.label}</div>`
 }
 
-// Carrusel genérico
-function initCarrusel(imgs, imgEl, prevEl, nextEl, minEl, idxEl, totalEl, onClickImg) {
-  let cur = 0
-  if (!imgs.length) return
-  function go(i) {
-    cur = (i + imgs.length) % imgs.length
-    imgEl.src = imgs[cur]
-    idxEl.textContent = cur + 1
-    minEl.querySelectorAll('.carrusel-miniatura').forEach((m, j) => m.classList.toggle('activa', j === cur))
+// El clon permite mostrar estas fotos con img-src, pero no leerlas por XHR.
+// El resto de las panorámicas conserva su carga normal y los metadatos de Pannellum.
+async function fotoExteriorQA(viewerId, opciones) {
+  const contenedor = document.getElementById(viewerId)
+  contenedor.textContent = 'Cargando vista 360°…'
+  const foto = new Image()
+  foto.crossOrigin = 'anonymous'
+  foto.referrerPolicy = 'no-referrer'
+  foto.src = opciones.panorama
+  await foto.decode()
+  const ancho = matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 3072 : 4096
+  let panorama = foto
+  if (foto.naturalWidth > ancho) {
+    panorama = document.createElement('canvas')
+    panorama.width = ancho
+    panorama.height = Math.round(ancho * foto.naturalHeight / foto.naturalWidth)
+    panorama.getContext('2d').drawImage(foto, 0, 0, ancho, panorama.height)
   }
-  imgEl.src = imgs[0]
-  idxEl.textContent = 1
-  totalEl.textContent = imgs.length
-  minEl.innerHTML = imgs.map((url, i) =>
-    `<div class="carrusel-miniatura${i===0?' activa':''}" data-i="${i}">
-      <img src="${url}" alt="" loading="lazy" />
-    </div>`).join('')
-  minEl.querySelectorAll('.carrusel-miniatura').forEach(m =>
-    m.addEventListener('click', () => go(parseInt(m.dataset.i))))
-  prevEl.addEventListener('click', () => go(cur - 1))
-  nextEl.addEventListener('click', () => go(cur + 1))
-  if (onClickImg) imgEl.addEventListener('click', () => { modalIdx = cur; onClickImg(cur) })
-}
-
-function abrirModal(i) {
-  modalIdx = i
-  document.getElementById('modalImg').src = imgs[i]
-  document.getElementById('modalGaleria').classList.add('abierto')
-}
-
-// Modal listeners
-document.getElementById('modalCerrar').addEventListener('click', () =>
-  document.getElementById('modalGaleria').classList.remove('abierto'))
-document.getElementById('modalPrev').addEventListener('click', () => {
-  modalIdx = (modalIdx - 1 + imgs.length) % imgs.length
-  document.getElementById('modalImg').src = imgs[modalIdx]
-})
-document.getElementById('modalNext').addEventListener('click', () => {
-  modalIdx = (modalIdx + 1) % imgs.length
-  document.getElementById('modalImg').src = imgs[modalIdx]
-})
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') document.getElementById('modalGaleria').classList.remove('abierto')
-  if (e.key === 'ArrowLeft') document.getElementById('modalPrev').click()
-  if (e.key === 'ArrowRight') document.getElementById('modalNext').click()
-})
-
-// Formulario helper
-function initForm(formId, alertaId, propId, tituloPropiedad) {
-  document.getElementById(formId.replace('Form','Mensaje') === 'eMensaje' ? 'eMensaje' : 'pMensaje').value =
-    `Hola, me interesa la propiedad "${tituloPropiedad}".`
-  document.getElementById(formId).addEventListener('submit', async e => {
-    e.preventDefault()
-    const prefix = formId === 'eForm' ? 'e' : 'p'
-    const btn = e.target.querySelector('.btn-enviar')
-    btn.textContent = 'Enviando...'; btn.disabled = true
-    let error = null
-    try {
-      await enviarContactoSeguro({
-        nombre: document.getElementById(prefix+'Nombre').value,
-        email: document.getElementById(prefix+'Email').value,
-        telefono: document.getElementById(prefix+'Telefono').value,
-        mensaje: document.getElementById(prefix+'Mensaje').value,
-        propiedad_id: propId,
-        fuente: 'propiedad_form'
-      })
-    } catch (err) { error = err }
-    const al = document.getElementById(alertaId)
-    al.innerHTML = error
-      ? `<div class="alerta alerta-err">Error. Intentá de nuevo.</div>`
-      : `<div class="alerta alerta-ok">✓ ¡Consulta enviada! Te contactamos pronto.</div>`
-    if (!error) e.target.reset()
-    btn.textContent = 'Enviar consulta'; btn.disabled = false
-  })
+  contenedor.textContent = ''
+  const visor = pannellum.viewer(viewerId, {...opciones, panorama, dynamic:true, dynamicUpdate:true, showFullscreenCtrl:false})
+  // Una imagen fija sólo necesita actualizarse al cambiar el encuadre.
+  requestAnimationFrame(() => visor.setUpdate(false))
+  const marco = contenedor.parentElement
+  const ampliar = document.createElement('button')
+  ampliar.className = 'tour-ampliar'
+  ampliar.type = 'button'
+  const local = () => marco.classList.contains('foto-ampliada')
+  function actualizar() {
+    const grande = document.fullscreenElement === marco || local()
+    ampliar.textContent = grande ? '×' : '⛶'
+    ampliar.title = grande ? 'Volver a la ficha' : 'Pantalla completa'
+    ampliar.setAttribute('aria-label', ampliar.title)
+    requestAnimationFrame(() => visor.resize())
+  }
+  function escape(e) { if (e.key === 'Escape') ampliarLocal(false) }
+  function ampliarLocal(abrir) {
+    marco.classList.toggle('foto-ampliada', abrir)
+    if (abrir) document.addEventListener('keydown', escape)
+    else document.removeEventListener('keydown', escape)
+    actualizar()
+  }
+  ampliar.onclick = async () => {
+    if (document.fullscreenElement === marco) return document.exitFullscreen()
+    if (local()) return ampliarLocal(false)
+    if (!marco.requestFullscreen) return ampliarLocal(true)
+    try { await marco.requestFullscreen() } catch { ampliarLocal(true) }
+  }
+  document.addEventListener('fullscreenchange', actualizar)
+  marco.append(ampliar)
+  actualizar()
+  return visor
 }
 
 // ── Foto 360° — panorama única (campo tour_360, exterior/entorno) ──
-function initFoto360(bloqueId, viewerId, p) {
+function initFoto360(bloqueId, viewerId, p, listo = visor => visor) {
   if (!p.tour_360) return
-  alMostrarVisor(p.id, bloqueId, false, () => pannellum.viewer(viewerId, {
-    type: 'equirectangular',
-    panorama: panoramaParaFicha(p.id, p.tour_360),
-    autoLoad: true,
-    compass: false,
-    showZoomCtrl: true,
-    showFullscreenCtrl: true,
-    hfov: 100
+  return alMostrarVisor(p.id, bloqueId, false, () => iniciarVisorOpcional(viewerId, () => {
+    const panorama = panoramaParaFicha(p.id, p.tour_360)
+    const opciones = {type:'equirectangular', panorama, autoLoad:true, compass:false,
+      showZoomCtrl:true, showFullscreenCtrl:true, hfov:100}
+    if (window.location.hostname === 'staging.surpatagonian.com' &&
+        /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/imagenes\/propiedades\/360\//.test(panorama) &&
+        new URL(panorama).origin !== SUPABASE_URL) {
+      return fotoExteriorQA(viewerId, opciones).then(listo)
+    }
+    return listo(pannellum.viewer(viewerId, opciones))
   }))
 }
 
@@ -997,7 +1353,7 @@ function initFoto360(bloqueId, viewerId, p) {
 function initTour360(bloqueId, viewerId, p) {
   const escenas = p._escenas || []
   if (escenas.length === 0 || !p.tour_publicado) return
-  alMostrarVisor(p.id, bloqueId, location.hash === '#tour-interior', () => montarTour360(viewerId, p, escenas))
+  alMostrarVisor(p.id, bloqueId, location.hash === '#tour-interior', () => iniciarVisorOpcional(viewerId, () => montarTour360(viewerId, p, escenas)))
 }
 
 function montarTour360(viewerId, p, escenas) {
@@ -1006,347 +1362,706 @@ function montarTour360(viewerId, p, escenas) {
   crearTourInmersivo(document.getElementById(viewerId), escenas, p.id)
 }
 
-// Render ESTÁNDAR
+// El título viene del aviso. Se conserva la frase y solo se separa el énfasis editorial.
+const normalizar = s => String(s || '').trim().replace(/\s+/g, ' ')
+function partesTitulo(titulo) {
+  const original = normalizar(titulo) || 'Propiedad'
+  const t = original.toUpperCase() === original ? original.toLowerCase() : original
+  const frase = (t.charAt(0).toUpperCase() + t.slice(1))
+    .replace(/Galpon\b/i,'Galpón').replace(/zona centrica/i,'zona céntrica')
+    .replace(/Villa Turismo/ig,'Villa Turismo').replace(/El Hoyo/ig,'El Hoyo')
+    .replace(/^Exclusiva Casa en /i,'Exclusiva casa en ')
+    .replace(/^Casa arrayanes$/i,'Casa Arrayanes').replace(/^Casa b$/i,'Casa B')
+  if (/^Local comercial en /i.test(frase)) return [frase.slice(0,15),frase.slice(16)]
+  if (/^Cabaña en alquiler temporal$/i.test(frase)) return ['Cabaña en','alquiler temporal']
+  const corte = frase.match(/^(.+? )((?:Villa Turismo|El Hoyo|en zona |refaccionado ).*)$/i)
+  if (corte) return [corte[1].trim(), corte[2]]
+  const espacio = frase.indexOf(' ')
+  return espacio < 0 ? ['', frase] : [frase.slice(0,espacio), frase.slice(espacio+1)]
+}
+const nombreCiudad = valor => normalizar(valor).replace(/^El Bols[oó]n$/i,'El Bolsón')
+function direccion(valor) {
+  return normalizar(valor).replace(/\bSan Martin\b/ig,'San Martín')
+    .replace(/\bLibano\b/ig,'Líbano').replace(/^ñanco\b/i,'Ñanco')
+    .replace(/^CURRUHUINCA\b/,'Curruhuinca').replace(/^LOS ARRAYANES\b/,'Los Arrayanes')
+}
+const nombreTipo = tipo => ({galpon:'Galpón', departamento:'Departamento', casa:'Casa',
+  campo:'Campo', local:'Local', cabana:'Cabaña', terreno:'Terreno'})[tipo] || tipo
+const elHoyoId = 'a37d064c-7022-4889-924e-56d1a19fe445'
+const villaId = '24fc8d36-54b3-4011-9531-03216ea2bca2'
+function fotosValidas(lista) {
+  if (!Array.isArray(lista)) return []
+  return lista.filter(url => {
+    if(typeof url!=='string' || !url.trim()) return false
+    try { return ['http:', 'https:'].includes(new URL(url, document.baseURI).protocol) }
+    catch { return false }
+  })
+}
+
 function renderEstandar(p) {
-  imgs = p.imagenes || []
-  document.getElementById('tplEstandar').style.display = 'block'
-
-  // Carrusel
-  if (imgs.length) {
-    initCarrusel(imgs,
-      document.getElementById('eImgPrincipal'),
-      document.getElementById('ePrev'),
-      document.getElementById('eNext'),
-      document.getElementById('eMiniaturas'),
-      document.getElementById('eIdx'),
-      document.getElementById('eTotal'),
-      abrirModal)
-  } else {
-    document.getElementById('eGaleria').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#555;font-size:3rem;">🏠</div>'
-  }
-
-  // Info
-  document.getElementById('eBreadcrumb').textContent = buildBreadcrumb(p)
-  document.getElementById('ePublicRef').textContent = p.codigo_publico ? `Ref. ${p.codigo_publico}` : ''
-  document.getElementById('ePublicRef').style.display = p.codigo_publico ? 'block' : 'none'
-  document.getElementById('eTitulo').textContent = p.titulo
-  document.getElementById('eUbicacion').innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg> ${[p.ubicacion,p.ciudad,p.provincia].filter(Boolean).join(', ') || '—'}`
-  document.getElementById('ePrecio').textContent = formatPrecio(p)
-  document.getElementById('ePrecioSub').textContent = formatPrecioSub(p)
-  document.getElementById('eSidePrecio').textContent = formatPrecio(p)
-  document.getElementById('eSidePrecioSub').textContent = formatPrecioSub(p)
-
-  // Specs
-  document.getElementById('eSpecs').innerHTML = buildSpecs(p).map(s =>
-    `<div class="spec-item"><span class="spec-val">${s.val}</span><span class="spec-lbl">${s.lbl}</span></div>`).join('')
-
-  // Amenidades
-  const amen = Array.isArray(p.amenidades) ? p.amenidades : []
-  if (amen.length) {
-    document.getElementById('eAmenBloque').style.display = 'block'
-    document.getElementById('eAmenidades').innerHTML = amen.map(k => amenidadHTML(k, 'grid')).join('')
-  }
-
-  // Descripcion
-  document.getElementById('eDescripcion').textContent = p.descripcion || ''
-
-  // Video — facade
-  if (p.video_url) {
-    const m = p.video_url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-    if (m) {
-      document.getElementById('eVideoBloque').style.display = 'block'
-      document.getElementById('eVideoThumb').src = `https://img.youtube.com/vi/${m[1]}/maxresdefault.jpg`
-      document.getElementById('eVideoWrap').addEventListener('click', function() {
-        this.innerHTML = `<iframe src="https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0&modestbranding=1" allow="autoplay;encrypted-media" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:none;"></iframe>`
-      })
-    }
-  }
-
-  // Matterport 3D
-  if (p.tour_matterport) {
-    document.getElementById('eMatterportBloque').style.display = 'block'
-    document.getElementById('eMatterportViewer').src =
-      `https://my.matterport.com/show/?m=${encodeURIComponent(p.tour_matterport)}&play=1&hl=1`
-  }
-
-  // Foto 360° — panorama única exterior
-  initFoto360('eFoto360Bloque', 'eFoto360Viewer', p)
-
-  // Tour 360° interior — multi-escena
-  initTour360('eTour360Bloque', 'eTour360Viewer', p)
-
-  // Mapa — lazy load
-  if (p.latitud && p.longitud) {
-    document.getElementById('eMapaBloque').style.display = 'block'
-    document.getElementById('eMapaLink').href = `https://www.google.com/maps?q=${p.latitud},${p.longitud}`
-    let mapaIniciado = false
-    const obs = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && !mapaIniciado) {
-        mapaIniciado = true
-        const mapa = L.map('mapaPropiedad').setView([p.latitud, p.longitud], 15)
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapa)
-        L.marker([p.latitud, p.longitud]).addTo(mapa).bindPopup(`<b>${p.titulo}</b>`).openPopup()
-        obs.disconnect()
-      }
-    }, { rootMargin: '200px' })
-    obs.observe(document.getElementById('mapaPropiedad'))
-  }
-
-  // WhatsApp
-  const referenciaPublica = p.codigo_publico ? ` (Ref. ${p.codigo_publico})` : ''
-  const canalOrigen = getRef() ? ` (canal: ${getRef()})` : ''
-  const msg = encodeURIComponent(`Hola Mariana, me interesa la propiedad "${p.titulo}"${referenciaPublica}.${canalOrigen}\n${window.location.href}`)
-  document.getElementById('eBtnWsp').href = `https://wa.me/5492944791799?text=${msg}`
-  document.getElementById('eBtnCompartir').href = `https://wa.me/?text=${encodeURIComponent(`Mirá esta propiedad:\n*${p.titulo}*\n${window.location.href}`)}`
-
-  // Formulario
-  document.getElementById('eMensaje').value = `Hola, me interesa la propiedad "${p.titulo}".`
-  document.getElementById('eForm').addEventListener('submit', async e => {
-    e.preventDefault()
-    const btn = e.target.querySelector('.btn-enviar')
-    btn.textContent = 'Enviando...'; btn.disabled = true
-    let error = null
-    try {
-      await enviarContactoSeguro({
-        nombre: document.getElementById('eNombre').value,
-        email: document.getElementById('eEmail').value,
-        telefono: document.getElementById('eTelefono').value,
-        mensaje: document.getElementById('eMensaje').value,
-        propiedad_id: p.id,
-        fuente: 'propiedad_form'
-      })
-    } catch (err) { error = err }
-    document.getElementById('eAlerta').innerHTML = error
-      ? `<div class="alerta alerta-err">Error. Intentá de nuevo.</div>`
-      : `<div class="alerta alerta-ok">✓ ¡Consulta enviada!</div>`
-    if (!error) {
-      e.target.reset()
-      if (typeof gtag !== 'undefined') gtag('event', 'contact_form_submit', { property_name: p.titulo, property_id: p.id })
-    }
-    btn.textContent = 'Enviar consulta'; btn.disabled = false
-  })
-
-  // GA4 — WhatsApp click
-  document.getElementById('eBtnWsp').addEventListener('click', () => {
-    if (typeof gtag !== 'undefined') gtag('event', 'whatsapp_click', { property_name: p.titulo, property_id: p.id })
-  })
-
-  // GA4 — property view
-  if (typeof gtag !== 'undefined') gtag('event', 'property_view', { property_name: p.titulo, property_id: p.id, property_type: p.tipo || '' })
+  return mostrarFicha({...p, premium:false})
+}
+function renderPremium(p) {
+  return mostrarFicha({...p, premium:true})
 }
 
-// Render PREMIUM
-async function renderPremium(p) {
-  imgs = p.imagenes || []
-  document.getElementById('tplPremium').style.display = 'block'
+function mostrarFicha(p) {
+  imgs = fotosValidas(p.imagenes)
+  const amenity = AMENIDADES
+  p.parts = partesTitulo(p.titulo)
+  const elHoyo = p.id === elHoyoId
+  const city = nombreCiudad(p.ciudad)
+  const conInconsistencia = city==='El Bolsón' && p.provincia==='Neuquén'
+  const address = conInconsistencia ? city : [direccion(p.ubicacion), city, p.provincia].filter(Boolean).join(' · ')
+  const type = nombreTipo(p.tipo)
+  const tieneCoordenada = n => n != null && n !== '' && Number.isFinite(Number(n))
+  const hasMap = [p.latitud,p.longitud].every(tieneCoordenada)
+  const hasInterior = p.tour_publicado && p._escenas?.length > 0
+  const hasOutside = !!p.tour_360, hasTour = hasInterior || hasOutside
+  const home = p.premium ? 'p' : 'e'
+const esc=v=>String(v??'').replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
+const number=n=>Number(n).toLocaleString('es-AR'),amount=(n,c=p.moneda||'USD')=>n==null||n===''?'Consultar precio':[c,number(n)].filter(Boolean).join(' ');
+const selling=p.operacion==='venta',label=p.parts.join(' ').trim(),flag=selling?'Venta':p.operacion==='alquiler'?'Alquiler':'Temporario';
+const vid=p.video_url?.trim().match(/^(?:.*(?:v=|youtu\.be\/|embed\/|shorts\/))?([a-zA-Z0-9_-]{11})(?:[?&].*)?$/)?.[1];
+const placeLabel=label.toLowerCase().endsWith((city||'').toLowerCase())?label:[label,city].filter(Boolean).join(' · ');
+const art={
+ expand:'<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>',
+ pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
+ pdf:'<path d="M5 3h9l5 5v13H5zM14 3v6h5m-7 2v7m-3-3 3 3 3-3"/>',
+ share:'<path d="M8 9H4v12h16V9h-4M12 15V2m-4 4 4-4 4 4"/>',
+ grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+ arrow:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',down:'<path d="m5 9 7 7 7-7"/>',
+ panorama:'<path d="M3 8C-1 13 3 18 12 18s13-5 9-10M9 15l3 3-3 3"/><path d="m5 8 3-3 4 4 4-5 3 3"/>',video:'<path d="m7 4 13 8-13 8z"/>',
+ bed:'<path d="M3 19V6c0-1 1-2 2-2h14a2 2 0 0 1 2 2v13M3 17h18M3 12h18M6 12V9h5v3m2 0V9h5v3"/>',
+ bath:'<path d="M2 11h20m-19 0 1.5 6A3 3 0 0 0 7 19h10a3 3 0 0 0 2.5-2L21 11M5 11V6c0-4 5-4 5-1m-2 2 4-2M7 19l-1 2m11-2 1 2"/>',
+ area:'<path d="M3 3h18v18H3zM3 10h7V3M3 14h7v7m5-7h6"/>',land:'<path d="M4 4h16v16H4zM8 16l8-8m-4 0h4v4m-4 4H8v-4"/>',open:'<path d="M9 5H4v15h15v-6M13 4h7v7m0-7L10 14"/>'
+};
+function icon(k,size=20){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${art[k]}</svg>`}
 
-  // Hero
-  document.getElementById('pHeroImg').src = imgs[0] || ''
-  document.getElementById('pHeroSub').textContent = [p.ciudad, p.provincia].filter(Boolean).join(' · ').toUpperCase()
-  document.getElementById('pPublicRef').textContent = p.codigo_publico ? `Ref. ${p.codigo_publico}` : ''
-  document.getElementById('pPublicRef').style.display = p.codigo_publico ? 'block' : 'none'
-  document.getElementById('pHeroTitulo').textContent = p.titulo
-  document.getElementById('pHeroPrecio').textContent = formatPrecio(p)
+let index=0, focused=null
+const primeraVista=hasInterior?'inside':'outside'
+const buttons=`<button class="textBtn btn-ficha-pdf" type="button">${icon('pdf')}<span class="btn-ficha-pdf-txt">Ficha PDF</span></button><button type="button" class="textBtn" data-share>${icon('share')}Compartir</button>`;
+const dir='<span>'+icon('pin')+esc(address)+'</span>';
+const details=[];
+function add(value,key,ico){if(value!=null&&value!=='')details.push(`<div class="fact"><dt>${key}</dt><dd class="${String(value).length>9||!ico?'long':''}">${ico?icon(ico,25):''}${esc(value)}</dd></div>`)}
+if(p.dormitorios===0&&p.tipo==='departamento'&&/monoambiente/i.test(p.titulo+' '+p.descripcion))add('Monoambiente','Distribución');
+else if(p.dormitorios!==0||['casa','departamento'].includes(p.tipo))add(p.dormitorios,p.dormitorios===1?'Dormitorio':'Dormitorios','bed');
+add(p.banos,p.banos===1?'Baño':'Baños','bath');
+if(p.superficie_cubierta!=null)add(number(p.superficie_cubierta)+' m²','Sup. cubierta','area');
+if(p.superficie_total!=null)add(number(p.superficie_total)+' m²','Sup. total','land');
+add(p.antiguedad,'Antigüedad');add(p.condicion,'Estado');
+const credit=[];
+if(p.financiacion){
+ if(p.adelanto_minimo!=null)credit.push(['Anticipo mínimo',amount(p.adelanto_minimo)]);
+ if(p.cuota_minima!=null)credit.push(['Cuota mínima',amount(p.cuota_minima)]);
+ if(p.cuotas_cantidad!=null)credit.push(['Cantidad de cuotas',number(p.cuotas_cantidad)]);
+ if(!credit.length)credit.push(['Financiación','Consultar condiciones']);
+}
+if(p.acepta_vehiculo)credit.push(['Acepta vehículo','Sí']);
+const highlights=['vista_montana','pileta','gimnasio','quincho','terraza','amoblado','calefaccion','seguridad'];
+const benefits=elHoyo?[...new Set([...highlights,...(p.amenidades||[])])].filter(k=>p.amenidades?.includes(k)):(p.amenidades||[]);
+function amen(k,i){const a=amenity[k],text=elHoyo&&k==='vista_montana'?'Vista a la montaña':a?.label||k.replace(/_/g,' ');return `<li${i>=8?' hidden':''}>${a?'<svg viewBox="0 0 24 24" aria-hidden="true">'+a.svg+'</svg>':''}${esc(text)}</li>`}
+function description(t){
+ return (t||'').trim().split(/\n\s*\n/).map(part=>'<p>'+part.trim().split(/\n/).map(l=>{
+  const k=l.trim();if(/^[✅❌]/u.test(k))return '<span class="listline">'+esc(k.slice(1).trim())+'</span>';
+  if(/^(Admisión|Requisitos|Comercializa)\s*:?$/i.test(k))return '<strong>'+esc(k.replace(/:$/,''))+'</strong>';
+  return esc(k)
+ }).join('\n').replace(/<\/span>\n/g,'</span>').replace(/\n<span/g,'<span')+'</p>').join('')
+}
+const chip=(i,k,text,to,primary=false)=>`<div class="tile" data-thumb="${i}"><button type="button" ${to?'data-section="'+to+'"':'data-photo="'+i+'"'} aria-label="${esc(text||'Abrir foto '+(i+1))}"><img class="photo" alt="" src="${esc(imgs[i])}">${text?'<span class="photoTag'+(primary?' primary':'')+'">'+icon(k,20)+esc(text)+'</span>':''}</button></div>`;
+const lead=`<div class="tile lead"><button id="openMain" data-photo="0" aria-label="Ampliar foto 1"><img class="photo" id="mainShot" alt="${esc(label)}" ${imgs.length?`src="${esc(imgs[0])}"`:""} fetchpriority="high"></button><span class="card-badge ${selling?'badge-venta':'badge-alquiler'}">${flag}</span><img class="sign" src="${'logohorizontal.webp'}" alt="">${imgs.length>1?'<button type="button" class="round prev" aria-label="Foto anterior">'+icon('back',19)+'</button><button type="button" class="round next" aria-label="Foto siguiente">'+icon('arrow',19)+'</button><span class="count" aria-live="polite">1 / '+imgs.length+'</span>':''}</div>`;
+const to360=hasTour?'recorrido':vid?'video':'',multi=imgs.length>=3;
+const galleryKey=imgs.length>1?'Ver las '+imgs.length+' fotos':'Ampliar foto';
+const media=hasTour?(hasInterior?'Recorrido 360°':'Exterior 360°'):vid?'Ver video':'';
+const gallery=!imgs.length?'':`<div id="mosaico" class="fotos ${multi?'':imgs.length>1?'two':'one'}">${lead}${multi?chip(1,hasTour?'panorama':'video',media,to360,!!to360)+chip(p.id===villaId && imgs[12]?12:2,'grid',galleryKey):imgs.length===2?chip(1,'grid',galleryKey):''}</div>`;
+const publicDescription=(p.descripcion||'').split(/\r?\n/).filter(line=>!/(?:whatsapp|wa\.me)/i.test(line)).join('\n').trim();
 
-  // Specs
-  const specsData = buildSpecs(p)
-  document.getElementById('pSpecs').style.gridTemplateColumns = `repeat(${specsData.length},1fr)`
-  document.getElementById('pSpecs').innerHTML = specsData.map(s =>
-    `<div class="p-spec"><span class="p-spec-val${String(s.val).length > 7 ? ' texto-largo' : ''}">${s.val}</span><span class="p-spec-lbl">${s.lbl}</span></div>`).join('')
+window.__fichaProp={...p,imagenes:imgs,descripcion:publicDescription}
+window.__fichaAmen=(p.amenidades||[]).map(k=>amenity[k]?.label || k.replace(/_/g,' '))
 
-  // Amenidades
-  const amen = Array.isArray(p.amenidades) ? p.amenidades : []
-  if (amen.length) {
-    document.getElementById('pAmenBloque').style.display = 'block'
-    document.getElementById('pAmenidades').innerHTML = amen.map(k => amenidadHTML(k, 'chip')).join('')
-  }
-
-  // Descripcion
-  document.getElementById('pDescripcion').textContent = p.descripcion || ''
-
-  // Precio sidebar
-  document.getElementById('pSidePrecio').textContent = formatPrecio(p)
-  document.getElementById('pSidePrecioSub').textContent = formatPrecioSub(p)
-
-  // Video
-  if (p.video_url) {
-    const m = p.video_url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-    if (m) {
-      document.getElementById('pVideoBloque').style.display = 'block'
-      document.getElementById('pVideoThumb').src = `https://img.youtube.com/vi/${m[1]}/maxresdefault.jpg`
-      document.getElementById('pVideoWrap').addEventListener('click', function() {
-        this.innerHTML = `<iframe src="https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0&modestbranding=1" allow="autoplay;encrypted-media" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:none;"></iframe>`
-      })
-    }
-  }
-
-  // Matterport 3D premium
-  if (p.tour_matterport) {
-    document.getElementById('pMatterportBloque').style.display = 'block'
-    document.getElementById('pMatterportViewer').src =
-      `https://my.matterport.com/show/?m=${encodeURIComponent(p.tour_matterport)}&play=1&hl=1`
-  }
-
-  // Foto 360° premium — panorama única exterior
-  initFoto360('pFoto360Bloque', 'pFoto360Viewer', p)
-
-  // Tour 360° interior premium — multi-escena
-  initTour360('pTour360Bloque', 'pTour360Viewer', p)
-
-  // Mapa — lazy load
-  if (p.latitud && p.longitud) {
-    document.getElementById('pMapaBloque').style.display = 'block'
-    document.getElementById('pMapaLink').href = `https://www.google.com/maps?q=${p.latitud},${p.longitud}`
-    let mapa2Iniciado = false
-    const obs2 = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && !mapa2Iniciado) {
-        mapa2Iniciado = true
-        const mapa2 = L.map('mapaPropiedad2').setView([p.latitud, p.longitud], 15)
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapa2)
-        L.marker([p.latitud, p.longitud]).addTo(mapa2).bindPopup(`<b>${p.titulo}</b>`).openPopup()
-        obs2.disconnect()
-      }
-    }, { rootMargin: '200px' })
-    obs2.observe(document.getElementById('mapaPropiedad2'))
-  }
-
-  // WhatsApp
-  const referenciaPublica = p.codigo_publico ? ` (Ref. ${p.codigo_publico})` : ''
-  const canalOrigen = getRef() ? ` (canal: ${getRef()})` : ''
-  const msg = encodeURIComponent(`Hola Mariana, me interesa la propiedad "${p.titulo}"${referenciaPublica}.${canalOrigen}\n${window.location.href}`)
-  document.getElementById('pBtnWsp').href = `https://wa.me/5492944791799?text=${msg}`
-  document.getElementById('pBtnCompartir').href = `https://wa.me/?text=${encodeURIComponent(`Mirá esta propiedad:\n*${p.titulo}*\n${window.location.href}`)}`
-
-  // Carrusel premium
-  if (imgs.length) {
-    initCarrusel(imgs,
-      document.getElementById('pImgPrincipal'),
-      document.getElementById('pPrev'),
-      document.getElementById('pNext'),
-      document.getElementById('pMiniaturas'),
-      document.getElementById('pIdx'),
-      document.getElementById('pTotal'),
-      abrirModal)
-  }
-
-  // Formulario premium
-  document.getElementById('pMensaje').value = `Hola, me interesa la propiedad "${p.titulo}".`
-  document.getElementById('pForm').addEventListener('submit', async e => {
-    e.preventDefault()
-    const btn = e.target.querySelector('.btn-enviar')
-    btn.textContent = 'Enviando...'; btn.disabled = true
-    let error = null
-    try {
-      await enviarContactoSeguro({
-        nombre: document.getElementById('pNombre').value,
-        email: document.getElementById('pEmail').value,
-        telefono: document.getElementById('pTelefono').value,
-        mensaje: document.getElementById('pMensaje').value,
-        propiedad_id: p.id,
-        fuente: 'propiedad_form'
-      })
-    } catch (err) { error = err }
-    document.getElementById('pAlerta').innerHTML = error
-      ? `<div class="alerta alerta-err">Error. Intentá de nuevo.</div>`
-      : `<div class="alerta alerta-ok">✓ ¡Consulta enviada!</div>`
-    if (!error) e.target.reset()
-    btn.textContent = 'Enviar consulta'; btn.disabled = false
-  })
-
-  // Relacionadas
-  const { data: rel } = await supabase
-    .from('propiedades')
-    .select('id, titulo, codigo_publico, precio, moneda, tipo, ciudad, imagenes, dormitorios, superficie_cubierta, operacion')
-    .eq('activa', true)
-    .neq('id', p.id)
-    .limit(3)
-
-  if (rel && rel.length) {
-    document.getElementById('pRelacionadas').style.display = 'block'
-    document.getElementById('pRelGrid').innerHTML = rel.map(r => `
-      <a href="propiedad?id=${r.id}" class="rel-card">
-        <div class="rel-card-img">
-          <img src="${r.imagenes?.[0] || ''}" alt="${r.titulo}" loading="lazy" />
+// Solo se ofrecen avisos activos de la misma operación. No se incluye un catálogo estático.
+async function relacionadas(){
+  const {data:otras,error} = await supabase.from('propiedades')
+    .select('id,titulo,tipo,moneda,precio,imagenes,ciudad,operacion')
+    .eq('activa',true).eq('operacion',p.operacion).neq('id',p.id)
+    .order('precio',{ascending:false,nullsFirst:false}).limit(30)
+  if(error || !otras?.length) return
+  const sugeridas=otras.filter(r=>fotosValidas(r.imagenes).length)
+    .sort((a,b)=>Number(b.tipo===p.tipo)-Number(a.tipo===p.tipo)).slice(0,3)
+  if(!sugeridas.length) return
+  id('other').innerHTML=`<h2>También puede <b>interesarte</b></h2>
+    <div class="brothers">${sugeridas.map(r=>`
+      <a class="card-propiedad" href="propiedad?id=${encodeURIComponent(r.id)}">
+        <div class="card-imagen"><img loading="lazy" src="${esc(fotosValidas(r.imagenes)[0])}" alt="">
+          <div class="card-badge ${selling?'badge-venta':'badge-alquiler'}">${flag}</div></div>
+        <div class="card-cuerpo">
+          <div class="card-cabecera"><span class="card-tipo">${esc(nombreTipo(r.tipo))}</span>
+            <span class="card-precio"><span class="card-importe">${esc(amount(r.precio,r.moneda||'USD'))}</span>${r.operacion==='alquiler' && r.precio!=null?'<small>por mes</small>':''}</span></div>
+          <div class="card-titulo">${esc(partesTitulo(r.titulo).join(' ').trim())}</div>
+          <span class="card-ubicacion"><span class="direccion">${icon('pin',16)+esc(nombreCiudad(r.ciudad))}</span></span>
         </div>
-        <div class="rel-card-body">
-          <div class="rel-card-tipo">${r.tipo || ''} · ${r.operacion || ''}</div>
-          <div class="rel-card-titulo">${r.titulo}</div>
-          ${r.codigo_publico ? `<div style="font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;color:#8a847c;margin-bottom:.25rem;">Ref. ${r.codigo_publico}</div>` : ''}
-          <div class="rel-card-precio">${r.moneda || 'USD'} ${r.precio ? Number(r.precio).toLocaleString('es-AR') : 'Consultar'}</div>
-        </div>
-      </a>`).join('')
-  }
+      </a>`).join('')}</div>`
+  id('other').hidden=false
+}
+// La edición fotográfica y los epígrafes corresponden al aviso de El Hoyo.
+const edicionFotos = elHoyo && imgs.length===14
+const nombres=edicionFotos?[
+  'La casa y el parque al pie de la montaña','Comedor y ventanales','La escalera de madera y la doble altura','Comedor con vista al parque','El comedor','Estar con cielorraso de madera','La casa desde la cancha','Vista cenital de la piscina y el jacuzzi','Árboles a orillas del lago','El muelle en el jardín','Vista aérea del valle','La piscina junto a la casa','El exterior de la casa','El lago, el muelle y la montaña'
+ ]:[];
+// El recorrido alterna arquitectura y paisaje.
+const orden=edicionFotos?[0,1,2,13,7,6,3,11,5,9,4,12,8,10]:imgs.map((_,i)=>i);
+const numeroFoto=i=>orden.indexOf(i)+1;
+function residencia(){
+ const foto=(n,clase)=>!imgs[n]?'':`<button type="button" class="reportaje ${clase}" data-photo="${n}" aria-label="Ampliar foto ${numeroFoto(n)} · ${esc(nombres[n])}"><img loading="lazy" src="${esc(imgs[n])}" alt="${esc(nombres[n])}"><span aria-hidden="true">${icon('expand',20)}</span></button>`;
+ const medidas=[
+  [p.superficie_total!=null?(p.superficie_total>=10000&&p.superficie_total%10000===0?number(p.superficie_total/10000)+' ha':number(p.superficie_total)+' m²'):null,'Terreno'],
+  [p.superficie_cubierta!=null?number(p.superficie_cubierta)+' m²':null,'Sup. cubierta'],
+  [p.dormitorios,p.dormitorios===1?'Dormitorio':'Dormitorios'],[p.banos,p.banos===1?'Baño':'Baños']
+ ].filter(([v])=>v!=null&&v!=='');
+ const datosVenta=[
+  ['Superficie total',p.superficie_total!=null?number(p.superficie_total)+' m²':null],['Antigüedad',p.antiguedad],['Estado',p.condicion],...credit
+ ].filter(([k,v])=>v!=null&&v!=='');
+ return `
+ <section class="primera" aria-label="Presentación de la propiedad">
+  <div ${!imgs.length?"hidden":""} id="mosaico" class="portada lead" role="region" aria-label="Galería de la propiedad">
+   <div class="vistaCasa">
+    <button id="openMain" type="button" data-photo="0" aria-label="Ampliar foto 1 de ${imgs.length}"><img id="mainShot" ${imgs.length?`src="${esc(imgs[0])}"`:""} alt="${esc(label)}" fetchpriority="high"></button>
+    <button type="button" class="bajarFotos" aria-label="Mostrar galería y datos de la propiedad" aria-controls="presentacionCasa"><svg aria-hidden="true" viewBox="0 0 28 34" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v26m-9-9 9 9 9-9"/></svg></button>
+   </div>
+   ${imgs.length>1?`<div class="serieFotos">
+    <button type="button" class="prev" aria-label="Foto anterior">${icon('back',22)}</button>
+    <div class="miniaturas" role="group" aria-label="Elegí una fotografía">
+     ${orden.map((k,i)=>`<button type="button" data-toma="${k}" aria-label="Mostrar foto ${i+1} de ${imgs.length} · ${esc(nombres[k]||label)}" aria-pressed="${i===0}" tabindex="${i===0?0:-1}"><img decoding="async" loading="lazy" fetchpriority="low" alt="" src="${esc(imgs[k])}"></button>`).join('')}
+    </div>
+    <button type="button" class="next" aria-label="Foto siguiente">${icon('arrow',22)}</button>
+    <span id="actual" role="status" aria-live="polite" aria-atomic="true"></span>
+   </div>`:''}
+  </div>
+  <div class="sheet resumenCasa" id="presentacionCasa">
+   <div class="tituloFoto">
+    <p class="operacion">${selling?'En venta':esc(flag)}</p>
+    <h1>${esc(p.parts[0])} <b>${esc(p.parts[1])}</b></h1>
+    <div class="money">${esc(amount(p.precio))}${p.operacion==='alquiler'&&p.precio!=null?'<small>por mes</small>':''}</div>
+   </div>
+  <div class="franja" ${medidas.length?"":"hidden"}><dl class="keydata" aria-label="Características">${medidas.map(([v,k])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
+  </div>
+ </section>
+ ${elHoyo?`
+ <section id="descripcion" class="sheet ambientes">
+  <div class="relato">
+   <h2>Dentro de <b>la casa</b></h2>
+   <div class="copy"><p>La luz entra por los ventanales de doble altura. Desde el comedor, la vista se abre al parque.</p><p>La cocina tiene parrilla y espiedo interior. Además del estar, la casa cuenta con gimnasio y una sala de juegos independiente.</p></div>
+  </div>
+  ${foto(2,'escalera')}${foto(3,'comedor')}
+ </section>
+ <section id="parque" class="sheet exteriores">
+  <div class="detalleParque">
+   <h2>El parque <b>y el lago</b></h2>
+   <div class="copy"><p>El muelle y el deck de madera dan al lago artificial, sembrado con truchas. El parque tiene una piscina con jacuzzi y un quincho con baño y ducha.</p></div>
+  </div>
+  <div class="vistas">${foto(13,'muelle')}${foto(7,'piscina')}</div>
+ </section>`:`<section class="sheet relato" id="descripcion"><h2>La <b>propiedad</b></h2><div class="copy">${description(publicDescription)}</div></section>`}
+ <div class="sheet datosVenta">
+  <section id="comodidades" ${!elHoyo && !benefits.length?"hidden":""}>
+   <h2>Servicios y <b>comodidades</b></h2>
+   ${elHoyo?`<div class="copy"><p>El parque cuenta con una cancha de fútbol iluminada, cocheras e invernáculo. El riego automático aprovecha la presión natural del agua para alimentar más de 300 aspersores.</p><p>El acceso es automático y la seguridad incluye monitoreo, alarmas y cámaras.</p></div>`:''}
+   ${benefits.length?`<ul class="amen" id="benefits">${benefits.map(amen).join('')}</ul>${benefits.length>8?'<button id="fold" class="fold" aria-controls="benefits" aria-expanded="false">Ver las '+benefits.length+' comodidades '+icon('down',18)+'</button>':''}`:''}
+  </section>
+  <section class="venta">
+   <h2>Datos de <b>${flag.toLowerCase()}</b></h2>
+   <dl>${datosVenta.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+   <div class="util">${buttons}</div>
+   <button type="button" id="visita" class="action">Consultar por una visita</button>
+   ${p.codigo_publico?'<p class="ref">Ref. '+esc(p.codigo_publico)+'</p>':''}
+  </section>
+ </div>`
 }
 
-// ── MAIN ──
-const params = new URLSearchParams(window.location.search)
-const id = params.get('id')
+const ficha=id('ficha');
+function estandar(){return `
+ <section class="sheet primera" aria-label="Presentación">
+  <div class="headline">
+   <h1>${esc(p.parts[0]).replace(/2 (?=habitaciones)/,"2 ")} <b>${esc(p.parts[1]).replace(/2 (?=ambientes)/,"2 ")}</b></h1>
+   <div class="money">${esc(amount(p.precio))}${p.operacion==='alquiler'&&p.precio!=null?'<small>por mes</small>':''}</div>
+   <div class="location">${dir}${hasMap?'<button type="button" class="locate" data-section="mapa">Ver en mapa</button>':''}</div>
+   <div class="util">${buttons}</div>
+  </div>
+  ${gallery}
+  ${!multi&&to360?'<button class="action" data-section="'+to360+'">'+media+'</button>':''}
+  ${details.length?'<dl class="keydata" aria-label="Características">'+details.join('')+'</dl>':''}
+  ${credit.length?'<div class="finance"><h3>Condiciones de <b>venta</b></h3><dl>'+credit.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl></div>':''}
+  <div class="util mobileActions">${buttons}</div>
+ </section>
+ <div class="sheet pair ${benefits.length?'':'solo'}">
+  <section id="descripcion"><h2>La <b>propiedad</b></h2>
+   <div class="copy">${description(publicDescription)}</div>
+   <div class="ref">${esc([type,p.codigo_publico&&'Ref. '+p.codigo_publico].filter(Boolean).join(' · '))}</div>
+  </section>
+  ${benefits.length?`<section id="comodidades"><h2>Servicios y <b>comodidades</b></h2><ul id="benefits" class="amen">${benefits.map(amen).join('')}</ul>${benefits.length>8?'<button id="fold" class="fold" aria-controls="benefits" aria-expanded="false">Ver las '+benefits.length+' comodidades '+icon('down',18)+'</button>':''}</section>`:''}
+ </div>
+`}
 
-if (!id) {
-  document.getElementById('estadoCargando').style.display = 'none'
-  document.getElementById('noEncontrado').style.display = 'block'
-} else {
-  const [{ data, error }, { data: escenas }] = await Promise.all([
-    supabase.from('propiedades').select('*').eq('id', id).eq('activa', true).single(),
-    supabase.from('tour_escenas').select('*').eq('propiedad_id', id).order('orden')
-  ])
+const videoPoster = p.premium && imgs[10] ? imgs[10] : imgs[0]
+const others = p.premium ? '<section id="other" class="sheet" hidden></section>' : ''
+const modelo = /^[A-Za-z0-9_-]+$/.test(p.tour_matterport||'') ? p.tour_matterport : ''
+function visor(vista,interior) {
+  return `<div id="${home}${vista}Bloque" ${interior?'data-anchor="tour-interior"':''}>
+    <div class="tour360-wrap" id="${home}${vista}Wrap">
+      <div id="${home}${vista}Viewer"></div>
+      <img class="tour360-logo" alt="" src="logohorizontal.png">
+    </div>
+  </div>`
+}
+ficha.innerHTML=`
+<main${p.premium?' class="residencia"':''}>
+ ${p.premium?residencia():estandar()}
+ ${hasTour||vid||modelo?`<div class="band" id="medios"><div class="sheet">
+ ${hasTour?`<section id="recorrido"><div class="mediahead"><h2>${hasInterior?'Recorrido <b>360°</b>':'Exterior en <b>360°</b>'}</h2>${hasInterior&&hasOutside?'<div class="segments" role="group" aria-label="Elegir recorrido"><button class="action alternate" data-view="inside" aria-pressed="true">Interior</button><button class="action alternate" data-view="outside" aria-pressed="false">Exterior</button></div>':''}</div><div id="inside" ${!hasInterior?"hidden":""}>${hasInterior?visor('Tour360',true):''}</div>
+  <div id="outside" ${hasInterior?"hidden":""}>${hasOutside?visor('Foto360',false):''}</div></section>`:''}
+  ${modelo?`<section><div class="mediahead"><h2>Recorrido <b>3D</b></h2></div>
+  <iframe loading="lazy" class="matterport" title="Recorrido 3D" src="https://my.matterport.com/show/?m=${encodeURIComponent(modelo)}&play=1&hl=1" allowfullscreen></iframe></section>`:''}
+  ${vid?`<section id="video"><div class="mediahead"><h2>Video de <b>la propiedad</b></h2><a href="https://www.youtube.com/watch?v=${vid}" class="videoLink" target="_blank" rel="noopener">Ver en YouTube ${icon("open",16)}</a></div><div class="video-wrap" role="button" tabindex="0" aria-label="Reproducir video de la propiedad">${videoPoster?`<img loading="lazy" src="${esc(videoPoster)}" alt="">`:""}<div class="video-play-btn">${icon('video',32)}</div></div></section>`:''}
+ </div></div>`:''}
+ ${hasMap?`<section class="sheet" id="ubicacion"><div><h2>Ubicación en <b>el mapa</b></h2><div class="location">${dir}</div><a href="https://www.google.com/maps?q=${p.latitud},${p.longitud}" class="action alternate" target="_blank" rel="noopener">Abrir Google Maps ${icon("open",16)}</a></div><div id="locationBlock"><div class="prop-mapa"><div id="mapaPropiedad" aria-label="Mapa de la propiedad"></div></div></div></section>`:''}
+ <section id="contacto"><div class="sheet">
+  <div><h2>Consultá por <br><b>esta propiedad</b></h2><div class="contactName"><img loading="lazy" src="assets/AYE.webp" alt=""><div><strong>Mariana Ayelén García</strong><small>Martillera · Corredora Pública</small></div></div></div>
+  <form class="ig-form" id="${home}Form" novalidate autocomplete="off">
+  <p class="formHeading"><b>${esc(label)}</b>${placeLabel===label?"":" · "+esc(city)}</p>
+  <label>Nombre<input id="${home}Nombre" name="nombre" placeholder="Tu nombre" required maxlength="120"></label>
+  <div class="cols"><label>Correo electrónico<input id="${home}Email" name="email" type="email" placeholder="tu@email.com" required maxlength="200"></label><label>Teléfono <small>(opcional)</small><input id="${home}Telefono" name="telefono" type="tel" placeholder="+54 9…" maxlength="45"></label></div>
+  <label>Mensaje<textarea id="${home}Mensaje" name="mensaje" rows="4" required maxlength="2000"></textarea></label>
+  <button class="btn-submit" type="submit">Enviar consulta</button>
+  <p id="status" role="status" class="aviso-form" hidden></p>
+  </form></div>
+ </section>
+ ${others}
+</main>`;
 
-  document.getElementById('estadoCargando').style.display = 'none'
+id('estadoFicha').hidden = true
+ficha.hidden = false
+if (!p.premium && typeof gtag !== 'undefined') gtag('event', 'property_view', {property_name:p.titulo,property_id:p.id,property_type:p.tipo||''})
 
-  if (error || !data) {
-    document.getElementById('noEncontrado').style.display = 'block'
-  } else {
-    data._escenas = escenas || []
-    document.title = `${data.titulo} — Sur Patagonian`
-    window.__fichaProp = data
-    window.__fichaAmen = (data.amenidades || []).map(k => AMENIDADES[k]?.label || String(k).replace(/_/g, ' '))
-    if (data.premium) {
-      await renderPremium(data)
-    } else {
-      renderEstandar(data)
-    }
-    // Scroll directo al tour si viene desde el mapa
-    if (window.location.hash === '#tour-interior') {
-      setTimeout(() => {
-        const el = document.querySelector('[data-anchor="tour-interior"]')
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 800)
-    }
+// Ambos accesos de esta ficha usan un único borrador y el mismo intento de envío.
+const bPanel=id('bcPanel'),closeContact=()=>{if(document.body.classList.contains('bc-abierto'))id('bcCerrar').click()};
+const model = {Nombre:'',Email:'',Telefono:'',Mensaje:'Hola, me interesa la propiedad «'+label+'».'}
+const question = id(home+'Form'), burbuja = id('bcForm')
+const formularios = [question,burbuja]
+const avisos = [id('status'),id('bcAlerta')]
+const keys=['Nombre','Email','Telefono','Mensaje']
+for (const key of keys) id('bc'+key).maxLength=id(home+key).maxLength
+function reflect(){
+  for(const key of keys) {
+    id(home+key).value=model[key]
+    id('bc'+key).value=model[key]
   }
 }
-</script>
+const errores=new Map()
+function clearField(input){
+  if(!errores.has(input))return
+  errores.get(input).remove()
+  errores.delete(input)
+  input.removeAttribute('aria-invalid')
+  input.removeAttribute('aria-describedby')
+}
+function validation(prefijo) {
+  let first=null
+  for(const key of keys){
+    const input=id(prefijo+key)
+    const v=input.value.trim()
+    let error=''
+    if (!v && input.required) error='Completá este campo.'
+    else if (input.type==='email' && (!input.validity.valid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))) error='Revisá el correo electrónico.'
+    else if (input.type==='tel' && v && !/^\+?[0-9]{7,15}$/.test(v.replace(/[\s()\-]/g,''))) error='Revisá el número de teléfono.'
+    clearField(input)
+    if(error) {
+      const msg=document.createElement('span')
+      msg.id=input.id+'-error'
+      msg.className='error-campo'
+      msg.textContent=error
+      input.after(msg)
+      errores.set(input,msg)
+      input.setAttribute('aria-invalid','true')
+      input.setAttribute('aria-describedby',msg.id)
+      first ||= input
+    }
+  }
+  first?.focus()
+  return !first
+}
+function avisar(texto) {
+  for(const aviso of avisos){
+    aviso.textContent=texto
+    aviso.hidden=!texto
+  }
+}
+let enviando=false
+async function enviar(e,form) {
+  e.preventDefault()
+  // El sobre general agrega su propio controlador. Acá siempre manda la ficha cargada.
+  if(form===burbuja)e.stopImmediatePropagation()
+  const prefijo=form===question?home:'bc'
+  if (enviando || !validation(prefijo)) return
+  for(const key of keys) model[key]=id(prefijo+key).value.trim()
+  reflect()
+  enviando=true
+  avisar('Enviando…')
+  const boton=e.target.querySelector('button[type="submit"]')
+  boton.disabled=true
+  for (const k of keys) for(const pref of [home,'bc'])id(pref+k).disabled=true
+  try {
+    await enviarContactoSeguro({
+      nombre:model.Nombre, email:model.Email, telefono:model.Telefono, mensaje:model.Mensaje,
+      propiedad_id:p.id, fuente:'propiedad_form'
+    }, question)
+    for(const key of keys) model[key]=''
+    reflect()
+    for(const campo of errores.keys())clearField(campo)
+    avisar('Recibimos tu consulta. Te vamos a contactar a la brevedad.')
+    if(!p.premium && typeof gtag!=='undefined') gtag('event','contact_form_submit',{property_name:p.titulo,property_id:p.id})
+  } catch {
+    avisar('No pudimos confirmar el envío. Conservamos tu mensaje para que puedas reintentar.')
+  } finally {
+    enviando=false
+    boton.disabled=false
+    for (const k of keys) for(const pref of [home,'bc'])id(pref+k).disabled=false
+  }
+}
+for(const form of formularios) {
+  form.addEventListener('submit',ev=>enviar(ev,form),true)
+  form.addEventListener('input',e=>{
+    const k=keys.find(t=>e.target.id==='bc'+t||e.target.id===home+t)
+    if(!k)return
+    avisar('')
+    model[k]=e.target.value
+    for (const prefix of [home,'bc']) {
+      const input=id(prefix+k)
+      if (input!==e.target) input.value=model[k]
+      clearField(input)
+    }
+  })
+}
+reflect()
 
-<script>
-// Protección de imágenes — bloquea clic derecho sobre fotos
-document.addEventListener('contextmenu', e => { if (e.target.tagName === 'IMG') e.preventDefault() })
-document.addEventListener('dragstart',   e => { if (e.target.tagName === 'IMG') e.preventDefault() })
+// Montar cada visor al mostrarlo por primera vez. Una falla no bloquea la consulta.
+let exterior=null
+const montados=new Set()
+function tab(which){
+  if(!hasTour)return
+  const interior=which==='inside'
+  id('inside').hidden=!interior
+  id('outside').hidden=interior
+  if(hasInterior && hasOutside)all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===which)))
+  if(!montados.has(which)){
+    montados.add(which)
+    if(interior)initTour360(home+'Tour360Bloque',home+'Tour360Viewer',p)
+    else initFoto360(home+'Foto360Bloque',home+'Foto360Viewer',p,v=>{exterior=v})
+  }
 
-const cur = document.getElementById('cur')
-document.addEventListener('mousemove', e => { cur.style.left = e.clientX+'px'; cur.style.top = e.clientY+'px' })
-document.addEventListener('mouseleave', () => cur.style.opacity='0')
-document.addEventListener('mouseenter', () => cur.style.opacity='1')
-document.querySelectorAll('a,button,[onclick],select,input,label,textarea').forEach(el => {
-  el.addEventListener('mouseenter', () => cur.classList.add('big'))
-  el.addEventListener('mouseleave', () => cur.classList.remove('big'))
+}
+
+tab(primeraVista)
+
+// La galería, el mapa y la navegación miden la ficha una vez presentada.
+return function activarInteracciones(){
+nav.classList.toggle('sobreCasa',p.premium && imgs.length>0)
+if (p.premium) {
+  document.documentElement.dataset.plantilla='blanca'
+  document.documentElement.dataset.regla='sur'
+  if(!imgs.length) q('.residencia').style.paddingTop='var(--navH)'
+  relacionadas().catch(()=>{}) // El contenido principal es independiente.
+}
+const context=document.createElement('p');context.id='context';context.textContent=placeLabel;bPanel.querySelector('.bc-head').after(context);
+
+id('visita')?.addEventListener('click',()=>{
+ if(!model.Mensaje.trim()||model.Mensaje==='Hola, me interesa la propiedad «'+label+'».'){
+  model.Mensaje='Hola, quisiera coordinar una visita a la propiedad «'+label+'». ¿Qué días está disponible?';
+  reflect()
+ }
+ go('contacto');
+ const title=q('#contacto h2');title.tabIndex=-1;title.focus({preventScroll:true})
+});
+const fold=id('fold');
+if(fold)fold.onclick=()=>{
+ const open=fold.getAttribute('aria-expanded')==='true';
+ const before=fold.getBoundingClientRect().top;
+ all('#benefits li').slice(8).forEach(a=>a.hidden=open);
+ fold.setAttribute('aria-expanded',String(!open));
+ fold.innerHTML=(open?'Ver las '+benefits.length+' comodidades':'Ver menos')+icon('down',18);
+ if(open&&fold.getBoundingClientRect().top<80)scrollBy(0,fold.getBoundingClientRect().top-before)
+};
+let returnY=0;
+const slides=id('photos'),strip=id('strip'),preview=id('preview');
+const cyclic=i=>(i%imgs.length+imgs.length)%imgs.length;
+const step=delta=>show(orden[cyclic(numeroFoto(index)-1+delta)]);
+const cinta=q('.residencia .miniaturas');
+function centrarMiniatura(){
+ if(!cinta||!cinta.clientWidth)return;
+ const actual=cinta.children[numeroFoto(index)-1];
+ if(!actual)return;
+ const box=actual.getBoundingClientRect(),limites=cinta.getBoundingClientRect();
+ if(box.left<limites.left-1||box.right>limites.right+1){
+  cinta.scrollLeft+=box.left-limites.left-(limites.width-box.width)/2
+ }
+}
+// Dejar la toma y sus controles a la vista al elegir desde la tira inferior.
+function encuadrarGaleria(datos=false){
+ const banda=cinta?.closest('.serieFotos')||id('openMain');
+ const boton=consultaCasa.getBoundingClientRect();
+ const sobrePrecio=datos && q('.tituloFoto .money').getBoundingClientRect().right>boton.left-12;
+ const limite=innerWidth<=760||sobrePrecio?boton.top-10:innerHeight;
+ const borde=datos?q('.tituloFoto'):banda;
+ const reserva=datos?Math.min(24,Math.round(innerHeight*.025)):0;
+ const top=Math.max(0,scrollY+borde.getBoundingClientRect().bottom-limite+reserva);
+ if(Math.abs(scrollY-top)>2)window.scrollTo({top,behavior:datos&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+}
+if(p.premium)q('.bajarFotos').onclick=()=>{
+ encuadrarGaleria(true);
+ const focus=cinta?.querySelector('[aria-pressed="true"]')||q('.resumenCasa h1');
+ if(!cinta)focus.tabIndex=-1;
+ focus.focus({preventScroll:true})
+};
+if(cinta){
+ for(const b of cinta.children)b.onclick=()=>show(+b.dataset.toma);
+ q('.serieFotos').addEventListener('click',e=>{
+  if(e.target.closest('button'))encuadrarGaleria()
+ });
+ new ResizeObserver(centrarMiniatura).observe(cinta);
+}
+function show(i,recenter=true){
+ index=cyclic(i);id('mainShot').src=imgs[index];id('mainShot').alt=nombres[index]||label+' · foto '+(index+1);
+ for(const tile of all('.tile[data-thumb]')){
+  const j=Number(tile.dataset.thumb),fallback=index===j?0:j,button=tile.querySelector('button'),photo=tile.querySelector('.photo');
+  if(photo.src!==imgs[fallback])photo.src=imgs[fallback];
+  if(button.hasAttribute('data-photo')&&!button.querySelector('.photoTag')){
+   button.dataset.photo=fallback;button.setAttribute('aria-label','Abrir foto '+(fallback+1))
+  }
+ }
+ const pos=numeroFoto(index);
+ id('openMain').setAttribute('aria-label','Ampliar foto '+pos+' de '+imgs.length);
+ if(p.premium){
+  id('mainShot').dataset.toma=index;
+  if(cinta){
+   id('actual').textContent='Foto '+pos+' de '+imgs.length+' · '+id('mainShot').alt;
+   for(const b of cinta.children){
+    const selected=Number(b.dataset.toma)===index;
+    b.setAttribute('aria-pressed',String(selected));b.tabIndex=selected?0:-1
+   }
+   centrarMiniatura()
+  }
+ }else if(q('.count'))q('.count').textContent=(index+1)+' / '+imgs.length;
+ if(!slides.open)return;
+ id('large').src=imgs[index];id('large').alt=id('mainShot').alt;
+ id('position').textContent=pos+' / '+imgs.length;
+ [...strip.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(j===pos-1)));
+ if(recenter&&strip.children[pos-1])strip.scrollLeft=strip.children[pos-1].offsetLeft-strip.offsetLeft-(strip.clientWidth-strip.children[pos-1].offsetWidth)/2
+}
+function expand(i){
+ if(!strip.children.length){
+  strip.innerHTML=orden.map((k,j)=>'<button aria-label="Foto '+(j+1)+'"><img alt="" decoding="async" loading="lazy" src="'+esc(imgs[k])+'"></button>').join('');
+  [...strip.children].forEach((e,i)=>e.onclick=()=>show(orden[i],false));
+ }
+ returnY=scrollY;focused=document.activeElement;id('photoTitle').textContent=label;
+ if(!slides.open)slides.showModal();show(i);q('#photos .close').focus({preventScroll:true})
+}
+function swipe(el){
+ let start;el.addEventListener('touchstart',e=>{const t=e.touches[0];start=e.touches.length===1?[t.clientX,t.clientY]:null},{passive:true});
+ el.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];if(Math.abs(dx)>45&&Math.abs(dx)>1.6*Math.abs(dy)){step(-Math.sign(dx));if(e.cancelable)e.preventDefault()}start=null},{passive:false})
+}
+if(imgs.length){
+ swipe(p.premium?id('openMain'):q('.lead'))
+ swipe(id('zoom'))
+}
+q('.prev')?.addEventListener('click',()=>step(-1));q('.next')?.addEventListener('click',()=>step(1));
+all('[data-photo]').forEach(b=>b.onclick=()=>expand(b.id==='openMain'||b.querySelector('.photoTag')?index:Number(b.dataset.photo)));
+q('#photos .previous').innerHTML=icon('back');q('#photos .forward').innerHTML=icon('arrow');
+q('#photos .previous').onclick=()=>step(-1);q('#photos .forward').onclick=()=>step(1);
+q('#photos .close').onclick=()=>slides.close();
+slides.onclose=()=>{if(focused){focused?.focus({preventScroll:true});scrollTo(0,returnY)}};
+document.addEventListener('keydown',e=>{
+ if((!slides.open&&!e.target.closest('.fotos,.portada'))||!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(e.key==='Home'||e.key==='End')show(orden[e.key==='Home'?0:orden.length-1]);
+ else step(e.key==='ArrowRight'?1:-1);
+ if(cinta?.contains(e.target)){cinta.children[numeroFoto(index)-1].focus({preventScroll:true});encuadrarGaleria()}
+},true);
+
+const vb=q('#video .video-wrap')
+if(vb){
+  const poster=vb.querySelector('img')
+  if(poster)poster.onerror=()=>{poster.onerror=null;poster.src=imgs[0]}
+ vb.onclick=()=>{
+ if(vb.querySelector('iframe'))return;
+ vb.innerHTML='<iframe title="Video de '+esc(label)+'" src="https://www.youtube-nocookie.com/embed/'+vid+'?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+ vb.removeAttribute('role');vb.removeAttribute('tabindex');vb.querySelector('iframe').focus({preventScroll:true});
+ if(p.premium)go('video')
+ };
+ vb.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();vb.click()}}
+}
+let attachment=null;
+function pop(title,description,action){
+ if(attachment){URL.revokeObjectURL(attachment);attachment=null}
+ preview.className='';
+ preview.innerHTML=`<header><h2 id="popTitle">${esc(title)}</h2><button aria-label="Cerrar vista previa">×</button></header><p>${esc(description)}</p><div class="links"></div><p class="scope"></p>`;
+ preview.querySelector('header button').onclick=()=>preview.close();
+ if(action)action(q('#preview .links'));
+ if(!preview.open)preview.showModal()
+}
+preview.onclose=()=>{if(attachment){preview.replaceChildren();URL.revokeObjectURL(attachment);attachment=null}};
+
+function share(){
+  const originalPath = buildPublicUrl('/propiedad',{id:p.id})
+  pop('Compartir propiedad',label+'\n'+originalPath,div=>{
+    const b=document.createElement('button')
+    b.textContent='Copiar enlace'
+    b.type='button'
+    b.onclick=async()=>{
+      try {
+        await navigator.clipboard.writeText(originalPath)
+        b.textContent='Copiado'
+      } catch {
+        const field=document.createElement('textarea')
+        field.value=originalPath
+        field.readOnly=true
+        field.setAttribute('aria-label','Enlace de esta propiedad')
+        div.replaceChildren(field)
+        field.select()
+      }
+    }
+    div.append(b)
+  })
+  q('#preview .scope').remove()
+}
+function mostrarPDF(file,slug){
+  const compacto=matchMedia('(max-width:760px)').matches
+  pop('Ficha PDF · '+label,'',div=>{
+    attachment=URL.createObjectURL(file)
+    q('#preview .scope').remove()
+    q('#preview>p').remove()
+    // El visor PDF incrustado tiene un ancho mínimo propio en algunos navegadores.
+    if(compacto){
+      const abrir=document.createElement('a')
+      abrir.href=attachment
+      abrir.target='_blank'
+      abrir.rel='noopener'
+      abrir.textContent='Abrir PDF'
+      div.append(abrir)
+    }else{
+      preview.className='pdf'
+      const viewer=document.createElement('iframe')
+      viewer.title='Vista previa del PDF'
+      viewer.src=attachment+'#view=Fit&navpanes=0'
+      div.before(viewer)
+    }
+    const descargar=document.createElement('a')
+    descargar.href=attachment
+    descargar.download=slug
+    descargar.textContent=compacto?'Descargar':'Descargar ficha PDF'
+    div.append(descargar)
+  })
+}
+function errorPDF(){pop('Ficha PDF','No se pudo preparar el archivo. Revisá la conexión y volvé a intentarlo.');q('#preview .scope').remove()};
+
+ficha.addEventListener('click',e=>{
+  const accion=e.target.closest('button')
+  if(!accion)return
+  if(accion.dataset.section)go(accion.dataset.section)
+  if(accion.hasAttribute('data-share'))share()
+  if(accion.classList.contains('btn-ficha-pdf'))generarFicha(window.__fichaProp,accion)
 })
-</script>
+const firstSheet=q('.primera');
+function fitGallery(){
+ if(p.premium)return;
+ const top=q('.headline').getBoundingClientRect().bottom+scrollY;
+ if(innerWidth<=700){
+  const room=innerHeight-top-(innerWidth-4)/3.9-91;
+  firstSheet.style.setProperty('--toma',Math.floor(Math.max(innerWidth*.53,Math.min(innerWidth/1.5,room)))+'px');
+  return
+ }
+ if(innerWidth<=1100)return;
+ const room=innerHeight-top-189;
+ firstSheet.classList.toggle('baja',room<304);
+ firstSheet.style.setProperty('--alto',Math.round(Math.min(firstSheet.clientWidth*.412,room<304?innerHeight-top-95:room))+'px');
+}
+if(!p.premium)new ResizeObserver(fitGallery).observe(q('.headline'));
+window.addEventListener('resize',fitGallery);
 
-<script type="module">
-  import('./js/config.js').then(m => m.registrarVisita?.()).catch(() => {})
-</script>
+// El mapa no captura el scroll de la ficha. En celular se puede abrir el mapa aparte.
+let mapa=null
+function resize(){
+  if(mapa) {
+    mapa.invalidateSize({pan:false})
+    mapa.dragging[innerWidth<760?'disable':'enable']()
+  }
+  exterior?.resize?.()
+}
+if(hasMap) {
+  const contenedor=id('mapaPropiedad')
+  function abrirMapa(){
+    if(mapa || !window.L)return
+    const punto=[p.latitud,p.longitud]
+    mapa=L.map(contenedor,{scrollWheelZoom:false,dragging:innerWidth>=760}).setView(punto,15)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapa)
+    const titulo=document.createElement('b')
+    titulo.textContent=label
+    L.marker(punto).addTo(mapa).bindPopup(titulo).openPopup()
+  }
+  if('IntersectionObserver' in window){
+    const obs=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)){obs.disconnect();abrirMapa()}
+    },{rootMargin:'200px'})
+    obs.observe(contenedor)
+  }else abrirMapa()
+}
+window.addEventListener('resize',resize)
+all('[data-view]').forEach(b=>b.onclick=()=>{tab(b.dataset.view);requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));go('recorrido')})
+const after={inicio:q('.primera'),galeria:q('.residencia .serieFotos'),datos:q('.resumenCasa')||q('.keydata'),detalle:id('descripcion'),parque:id('parque'),comodidades:id('comodidades'),recorrido:id('recorrido'),video:id('video'),mapa:id('ubicacion'),contacto:id('contacto'),otras:id('other'),pie:id('pie')};
+const consultaCasa=id('bcBtn')
+const envioCasa=after.contacto?.querySelector('.btn-submit')
+// Solo cambia el fondo de la franja móvil al entrar al pie negro.
+if(p.premium && 'IntersectionObserver' in window){
+  const franja=new IntersectionObserver(([pie])=>{
+    id('bcHost').classList.toggle('sobrePie',pie.isIntersecting)
+  },{rootMargin:'0px 0px -74px 0px'})
+  franja.observe(id('pie'))
+}
+function go(where){
+  if(!Object.hasOwn(after,where))return
+  let node=after[where]
+  if(!node)return
+  closeContact()
+  if(links.classList.contains('open'))id('navClose').click()
+  fitGallery()
+  const altoNav=nav.getBoundingClientRect().bottom
+  let gap=p.premium && (where==='datos'||where==='galeria')?0:20
+  if(where==='contacto' && p.premium && innerWidth>900){
+    const enviar=envioCasa.getBoundingClientRect()
+    node=node.querySelector('.sheet')
+    const margen=innerHeight-altoNav-(enviar.bottom-node.getBoundingClientRect().top)-consultaCasa.offsetHeight-40
+    gap=Math.max(24,Math.min(80,margen))
+  }
+  scrollTo(0,Math.max(0,node.getBoundingClientRect().top+scrollY-altoNav-gap))
+  requestAnimationFrame(resize)
+}
+function ancla(){
+  const dest=location.hash.slice(1)
+  if(dest==='tour-interior' && hasInterior)tab('inside')
+  if(dest)go(dest==='tour-interior'?'recorrido':dest)
+}
+window.addEventListener('hashchange',ancla)
+if(imgs.length)show(0)
+fitGallery()
+actualizarNav()
+document.fonts.ready.then(()=>{fitGallery();if(location.hash)ancla()})
 
-<script>
 // ─── Ficha PDF pública · mismo diseño V4.3 del generador admin (aprobado) ───
 // Librerías y fuentes se cargan recién al primer click: la página no paga el costo.
-(function () {
-  const FSITE = 'https://surpatagonian.com'
-  const FHOST = 'surpatagonian.com'
+
+  const FSITE = PUBLIC_BASE_URL
+  const FHOST = PUBLIC_HOST
   const FG = {
     W: 210, H: 297, M: 20,
     TINTA: [26, 26, 26], GRIS: [94, 90, 85], LIN: [206, 202, 195], TEXTO: [42, 40, 37], DORADO: [176, 142, 60],
     LOGO: 'assets/logos/logo-vertical-negro.png',
-    LEGAL_NOMBRE: 'Mariana Ayelén García · Martillera y Corredora Pública',
-    LEGAL_MAT: 'Mat. 271-RP-18 · F°350 T°II · El Bolsón, Río Negro, Argentina',
     LEGAL_NOTA: 'Documento informativo. Los precios y condiciones pueden variar sin previo aviso; la operación se perfecciona por escrito.',
     RED_TITULO: 'Conocé más de la red de Sur Patagonian',
     RED_BAJADA: 'Propiedades, comercios adheridos, beneficios exclusivos.',
@@ -1362,6 +2077,7 @@ document.querySelectorAll('a,button,[onclick],select,input,label,textarea').forE
   }
   function cargarLibs() {
     if (!cargado) cargado = Promise.all([
+      import('./js/pdf-sur.mjs').then(({datosProfesionales})=>Object.assign(FG,datosProfesionales)),
       script('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'),
       script('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'),
       script('js/gpdf-fuentes.js')
@@ -1533,9 +2249,10 @@ document.querySelectorAll('a,button,[onclick],select,input,label,textarea').forE
 
       if (imgs[0] && heroH) {
         try {
-          const raw = await fBase64(imgs[0])
+          const raw = imgs[0]
           const fit = await fCover(raw, Math.round((W - 2 * M) * 8), heroH * 8)
-          doc.addImage(fit || raw, 'JPEG', M, y, W - 2 * M, heroH, '', 'FAST')
+          if(!fit)throw new Error('imagen')
+          doc.addImage(fit, 'JPEG', M, y, W - 2 * M, heroH, '', 'FAST')
           y += heroH + 8
         } catch (e) { y += 2 }
       } else { y += 2 }
@@ -1641,7 +2358,7 @@ document.querySelectorAll('a,button,[onclick],select,input,label,textarea').forE
             const fila = galeria.slice(gi, gi + 2)
             for (let ci = 0; ci < fila.length; ci++) {
               try {
-                const raw = await fBase64(fila[ci])
+                const raw = fila[ci]
                 const fit = await fCover(raw, Math.round(celW * 8), Math.round(celH * 8))
                 if (fit) doc.addImage(fit, 'JPEG', M + ci * (celW + 4), y, celW, celH, '', 'FAST')
               } catch (e) {}
@@ -1685,23 +2402,62 @@ document.querySelectorAll('a,button,[onclick],select,input,label,textarea').forE
       }
 
       const slug = (p.titulo || 'propiedad').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-      doc.save(`ficha-${slug}.pdf`)
+      mostrarPDF(doc.output("blob"),`ficha-${slug}.pdf`)
       txt.textContent = prev
     } catch (e) {
-      console.error('[ficha-pdf]', e)
+      errorPDF()
       txt.textContent = 'Error, reintentá'
       setTimeout(() => { txt.textContent = prev }, 3000)
     } finally { btn.disabled = false }
   }
-  document.querySelectorAll('.btn-ficha-pdf').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const p = window.__fichaProp
-      if (!p) return
-      generarFicha(p, btn)
-    })
-  })
-})()
+
+}
+
+}
+
+// ── MAIN
+// Una sola ruta pública. La publicación activa decide la plantilla y los medios.
+function noDisponible(error=false) {
+  id('estadoFicha').hidden=false
+  id('estadoFicha').innerHTML=error
+    ? '<p>No pudimos cargar la ficha.</p><button class="action" type="button">Volver a intentar</button>'
+    : '<p>Esta propiedad no está disponible.</p><a href="propiedades.html">Ver propiedades</a>'
+  if(error)q('#estadoFicha button').onclick=()=>location.reload()
+}
+async function cargarFicha(){
+  const propiedadId=new URL(location.href).searchParams.get('id')
+  if(!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(propiedadId||''))return noDisponible()
+  const campos=[
+    'id','titulo','codigo_publico','tipo','operacion','precio','moneda','ubicacion','ciudad','provincia',
+    'dormitorios','banos','superficie_cubierta','superficie_total','antiguedad','condicion','imagenes',
+    'descripcion','latitud','longitud','amenidades','premium','video_url','tour_publicado','tour_matterport',
+    'tour_360','financiacion','adelanto_minimo','cuota_minima','cuotas_cantidad','acepta_vehiculo'
+  ].join(',')
+  const [{data,error},{data:escenas}]=await Promise.all([
+    supabase.from('propiedades').select(campos).eq('id',propiedadId).eq('activa',true).maybeSingle(),
+    supabase.from('tour_escenas').select('id,nombre,propiedad_id,orden,hotspots,imagen_url')
+      .eq('propiedad_id',propiedadId).order('orden')
+  ])
+  if(error || !data)return noDisponible(!!error)
+  // Corrección de presentación confirmada para esta ficha y su PDF, sin escribir en la base.
+  if(data.id===elHoyoId){
+    data.provincia='Chubut'
+    data.ubicacion=normalizar(data.ubicacion).replace(/,\s*El Hoyo.*$/i,'').replace(/^lote\s+/i,'Lote ')
+  }
+  data.amenidades=Array.isArray(data.amenidades)?data.amenidades.filter(k=>typeof k==='string'):[]
+  data._escenas=escenas||[]
+  document.title=(window.__SP_STAGING__?'[PRUEBAS] ':'')+partesTitulo(data.titulo).join(' ').trim()+' — Sur Patagonian'
+  const activar = data.premium ? await renderPremium(data) : renderEstandar(data)
+  activar()
+}
+cargarFicha().catch(error=>{
+  console.error('No se pudo cargar la ficha',error.name)
+  noDisponible(true)
+})
+
 </script>
-<script type="module" src="js/burbuja-contacto.js?v=2"></script>
+<script type="module">
+  import('./js/config.js').then(m => m.registrarVisita?.()).catch(() => {})
+</script>
 </body>
 </html>
