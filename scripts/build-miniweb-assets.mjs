@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
+  "proyectos.html": "2ae3f4859bec3b6c11c894dd85b98e3ff78cf0bc2a546381f1525026b6d8ae99",
   "propiedades.html": "f67117b3f06a3f8782ee801118d57a0e09a913d7dbab2d3eb9587901b1aad1ca",
   "servicios.html": "58b01a208e9934eba0b2a158dd9c944aee25b535cf4a8582bd66b2d90887e1e3",
   "assets/servicios/cipreses-andinos-360.webp": "1a37925b8d48fb98edb2134d9f325e8d497449b66c67cf7af720fb9617233ff4",
