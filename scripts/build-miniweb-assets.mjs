@@ -32,7 +32,7 @@ const cambios = {
   "js/informe-canal-pasivo.mjs": "5cad739814a650b047495991cc5e6348ed47a60f66dc385bcb68ad6bfe02d022",
   "css/informe-canal-pasivo.css": "878b978f73a35b974ed32c2d9089c2c905eb18434891a2e672a498bc29e58c9d",
   "colaboradores/propietario.html": "b085e9b3086edc1bc97f355ffb45b247b1795f89ece19df3320eefb81618d9b8",
-  "colaboradores/desarrollador.html": "563c6256271c18d973b59e809acd2324b9b42719e2b0b180bb732e80efc50922",
+  "colaboradores/desarrollador.html": "c4a9bf4b08b59ce9b94ee503f8781de127acb14fc32d4b0307e1879bcadd3d1a",
   "colaboradores/login.html": "c9b0f2d80d157f56ff21bcac63fc1b42373c8370ddf893f1895688bd3bdfdeef",
   "js/acceso-colaborador.mjs": "52439bfaef8d35ec30d5b77e04238bd04f325c5422ca8167ef7708e3663e5e1b",
   "js/panel-inmobiliaria-inicio.mjs": "7a3025b952f5b8bd77095a436741470521db82bc3fc5cfd51e6d39d04eb0f386",
@@ -72,10 +72,15 @@ const cambios = {
 const rutas = new Map(m.assets.map(f => [f.path, f]));
 for (const [path, sha256] of Object.entries(cambios)) rutas.set(path, {path, sha256});
 m.assets = [...rutas.values()];
-if (m.version !== 1 || m.assets.length !== 1138 || m.runtime.length !== 28)
+// El observador delega en el Worker original. Conservar todas sus huellas.
+const config = m.runtime.find(f => f.path === "wrangler.toml");
+if (config?.sha256 !== "2be3f9bc026fb6dbcb1bb74033cdddbc5be62efa41ebd33e728d63e4b3bec097") throw Error("runtime_base_changed");
+config.sha256 = "f4b1064dda36e318fa6fa95d4bb11a6e344b422be60871890c7f1549a1c7b6de";
+m.runtime.push({path:"worker/visualizaciones-proyecto.mjs", sha256:"3189333e1c775c9fc445953cc435ff06d8bfdcf1c33d3a2b4902acb2217305a8"});
+if (m.version !== 1 || m.assets.length !== 1138 || m.runtime.length !== 29)
   throw Error("manifest_invalid");
 const all = [...m.assets, ...m.runtime];
-if (new Set(all.map(f => f.path)).size !== 1166) throw Error("duplicate_path");
+if (new Set(all.map(f => f.path)).size !== 1167) throw Error("duplicate_path");
 
 for (const f of all) {
   if (typeof f.path !== "string" || f.path.startsWith("/") ||
