@@ -5,6 +5,20 @@ import { createHash } from "node:crypto";
 const m = JSON.parse(await readFile("worker/miniweb-public-assets.json", "utf8"));
 // Cambios de los recursos públicos del panel sobre la base verificada de miniwebs.
 const cambios = {
+  "servicios.html": "58b01a208e9934eba0b2a158dd9c944aee25b535cf4a8582bd66b2d90887e1e3",
+  "assets/servicios/cipreses-andinos-360.webp": "1a37925b8d48fb98edb2134d9f325e8d497449b66c67cf7af720fb9617233ff4",
+  "assets/servicios/cipreses-andinos-cenital.webp": "d973987271db766df716a31c276e4d9f1a0ee25fc8abae117e40f83b84a8e813",
+  "assets/servicios/cipreses-andinos-consulta.jpg": "050a330331e30db76c09a7f549e42028bfe80c1c1f352b38c556b31a0f901973",
+  "assets/servicios/cipreses-andinos-cotizacion-inmobiliaria.jpg": "cdf022243f43e05aff3b698ebd25422240a00fb650c463dd689c71061ca0d405",
+  "assets/servicios/cipreses-andinos-galeria.jpg": "db277251175f3c9cb854ba02c7410ec87bf8fac999bad2e9c0ca88f4409b7e63",
+  "assets/servicios/cipreses-andinos-lote.jpg": "b3aa61479c30227517034c3a1840952740e45a0aafeaf4df2ec69c7ff1aa64c9",
+  "assets/servicios/cipreses-andinos-m901-lote-033-pagina-1.jpg": "3020114b6132d3b3151296206745db89bb68401dff903822d9d781e73f83632c",
+  "assets/servicios/cipreses-andinos-m901-lote-033-pagina-2.jpg": "73cee71224f17f2de2dc43b961d80f0421ccdfcb78bce104409807b4ecc07549",
+  "assets/servicios/cipreses-andinos-m901-lote-033-pagina-3.jpg": "7d09252979cf9048f3a8952dd5609f5544b42c74ce33700f990a6467afb8a069",
+  "assets/servicios/cipreses-andinos-plano.jpg": "6ce68009c04e93c1ac8ab50de600c82fa1b10449bd1769134f49e3acabede627",
+  "assets/servicios/cipreses-andinos-portada.jpg": "564e3d6d383211d022ce0969b463f0582da3a8c25abe960ccb2bb11c1978967f",
+  "assets/servicios/cipreses-andinos-tramo.jpg": "ff3417c0dc1bc926d8247f918ce9757b17b63bae1f01c9c479797857c34cddd6",
+  "assets/servicios/montserrat.css": "f0c27cabf5d987a60fdbf1eb3d21af216ba5f91dc44d318f8cefb6690d7d2d94",
   "index.html": "469c2a9efa8c9bc742ca892fac3c4f861aa9fc8f0d74aa82d12deeee775faa30",
   "admin/informe-canal.html": "59dd551c8d6ebf61d30659f25731936ff6dcf04de36173f1fa0595a0186e4589",
   "js/informe-canal-pasivo.mjs": "5cad739814a650b047495991cc5e6348ed47a60f66dc385bcb68ad6bfe02d022",
@@ -50,10 +64,10 @@ const cambios = {
 const rutas = new Map(m.assets.map(f => [f.path, f]));
 for (const [path, sha256] of Object.entries(cambios)) rutas.set(path, {path, sha256});
 m.assets = [...rutas.values()];
-if (m.version !== 1 || m.assets.length !== 1125 || m.runtime.length !== 28)
+if (m.version !== 1 || m.assets.length !== 1138 || m.runtime.length !== 28)
   throw Error("manifest_invalid");
 const all = [...m.assets, ...m.runtime];
-if (new Set(all.map(f => f.path)).size !== 1153) throw Error("duplicate_path");
+if (new Set(all.map(f => f.path)).size !== 1166) throw Error("duplicate_path");
 
 for (const f of all) {
   if (typeof f.path !== "string" || f.path.startsWith("/") ||
