@@ -33,7 +33,7 @@ const cambios = {
   "js/informe-canal-pasivo.mjs": "5cad739814a650b047495991cc5e6348ed47a60f66dc385bcb68ad6bfe02d022",
   "css/informe-canal-pasivo.css": "878b978f73a35b974ed32c2d9089c2c905eb18434891a2e672a498bc29e58c9d",
   "colaboradores/propietario.html": "b085e9b3086edc1bc97f355ffb45b247b1795f89ece19df3320eefb81618d9b8",
-  "colaboradores/desarrollador.html": "c4a9bf4b08b59ce9b94ee503f8781de127acb14fc32d4b0307e1879bcadd3d1a",
+  "colaboradores/desarrollador.html": "6e1ea5918a29fb8f2c83650ebfc1e84cfe8160d52b609d933a59224c0749b7f9",
   "colaboradores/login.html": "c9b0f2d80d157f56ff21bcac63fc1b42373c8370ddf893f1895688bd3bdfdeef",
   "js/acceso-colaborador.mjs": "52439bfaef8d35ec30d5b77e04238bd04f325c5422ca8167ef7708e3663e5e1b",
   "js/panel-inmobiliaria-inicio.mjs": "7a3025b952f5b8bd77095a436741470521db82bc3fc5cfd51e6d39d04eb0f386",
