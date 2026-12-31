@@ -28,7 +28,7 @@ const cambios = {
   "assets/servicios/cipreses-andinos-tramo.jpg": "ff3417c0dc1bc926d8247f918ce9757b17b63bae1f01c9c479797857c34cddd6",
   "assets/servicios/dron-bosque.jpg": "fab2b1d125c8fbc5f85283c5f55483edb913c79bcef7bb9377c27003515a661b",
   "assets/servicios/montserrat.css": "f0c27cabf5d987a60fdbf1eb3d21af216ba5f91dc44d318f8cefb6690d7d2d94",
-  "index.html": "4801c9e72c90c6b33e21f7a75fa8e474782d6898c9e7404fa99db90caac35d25",
+  "index.html": "f35c8cdc06e1c18d06db4f222fe03503bc5f668585f79bdcd07eed31b91ac53d",
   "admin/informe-canal.html": "59dd551c8d6ebf61d30659f25731936ff6dcf04de36173f1fa0595a0186e4589",
   "js/informe-canal-pasivo.mjs": "5cad739814a650b047495991cc5e6348ed47a60f66dc385bcb68ad6bfe02d022",
   "css/informe-canal-pasivo.css": "878b978f73a35b974ed32c2d9089c2c905eb18434891a2e672a498bc29e58c9d",
