@@ -21,15 +21,14 @@ if (!window.__SP_BURBUJA__) {
     bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     display: inline-flex; align-items: center; justify-content: center; gap: 12px;
     box-sizing: border-box; min-height: 58px; padding: 10px 27px 10px 23px;
-    max-width: calc(100% - 28px); border: 1px solid rgba(255, 238, 187, .56); border-radius: 100px;
-    background: rgba(232, 201, 122, .86); color: #080808; cursor: pointer;
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    max-width: calc(100% - 28px); border: 1px solid transparent; border-radius: 100px;
+    background: #ffb34f; color: #080808; cursor: pointer;
     box-shadow: 0 5px 22px rgba(0,0,0,.35), 0 0 0 1px rgba(8,8,8,.26);
     font: 600 1.025rem/1.2 'Montserrat', sans-serif; letter-spacing: .01em;
-    text-transform: none; text-align: center; transition: background-color .2s;
+    text-transform: none; text-align: center; transition: box-shadow .2s;
   }
   .bc-btn svg { width: 26px; height: 26px; flex: none; stroke-width: 1.8; }
-  .bc-btn:hover, .bc-btn:focus-visible { background-color: var(--gold-light, #e8c97a); }
+  .bc-btn:hover, .bc-btn:focus-visible { box-shadow: 0 3px 14px #08080845, 0 0 0 2px #08080866; }
   .bc-btn:focus-visible, .bc-cerrar:focus-visible { outline: 2px solid #e8c97a; outline-offset: 3px; }
   body.bc-abierto .bc-btn, body.menuOpen .bc-btn, html.comarca-explorando .bc-btn,
   body:has(#navLinks.open, dialog[open], .modal-galeria.abierto, .tour360-wrap.foto-ampliada) .bc-btn {
